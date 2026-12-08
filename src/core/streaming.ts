@@ -1,5 +1,13 @@
 import type { DebugEvent, StreamConfig } from "./client";
-import { APIConnectionError, APITimeoutError, DevupAPIError, makeAPIError, parseWarnings } from "./errors";
+import {
+    APIConnectionError,
+    APITimeoutError,
+    DevupAPIError,
+    makeAPIError,
+    parseRateLimit,
+    parseWarnings,
+    type RateLimitInfo,
+} from "./errors";
 
 /** One server-sent event. `event` is `null` when the event has no `event:` field. */
 export interface ServerSentEvent {
@@ -127,6 +135,8 @@ export class Stream<T> implements AsyncIterable<T> {
     readonly clientRequestId: string | null;
     /** Informational notices from the `X-DEVUP-Warnings` response header. */
     readonly warnings: string[];
+    /** Parsed `X-RateLimit-*` response headers, or `null` when absent. */
+    readonly rateLimit: RateLimitInfo | null;
 
     readonly #config: StreamConfig;
     readonly #options: StreamOptions;
@@ -139,6 +149,7 @@ export class Stream<T> implements AsyncIterable<T> {
         this.requestId = response.headers.get("x-request-id");
         this.clientRequestId = response.headers.get("x-client-request-id");
         this.warnings = parseWarnings(response.headers);
+        this.rateLimit = parseRateLimit(response.headers);
         this.#config = config;
         this.#options = options;
     }

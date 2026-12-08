@@ -3,6 +3,59 @@
 All notable changes to the `devupai` package are listed here. Earlier 3.x
 entries are in [docs/v3/CHANGELOG_V3.md](https://github.com/devupai-platform/devupai-node/blob/main/docs/v3/CHANGELOG_V3.md).
 
+## [4.4.0]
+
+No breaking changes. Full parity with the DEVUP AI API (OpenAPI 1.7.0), plus
+ergonomic helpers for structured outputs, streaming, tool loops, token
+counting, and voice reference uploads. Core SDK keeps zero runtime
+dependencies (`zod` v4 is an optional peer dependency). Upgrade with
+`npm install devupai@latest`.
+
+### Added
+
+- `client.chat.completions.countTokens()` for
+  `POST /v1/chat/completions/count_tokens`: estimate input tokens and DZD cost
+  before sending a chat completion, without running the model or incurring a
+  charge. Exports `ChatCompletionCountTokensParams`,
+  `ChatCompletionTokenCountResponse`, `ChatCompletionCostEstimate`, and
+  `ChatCompletionNotice`.
+- `client.chat.completions.parse()` for typed structured outputs with
+  `zodResponseFormat()` (Zod v4 optional peer dependency),
+  `standardSchemaResponseFormat()`, and `jsonSchemaResponseFormat()`. Returns
+  `choices[].message.parsed` (`null` on `message.refusal`), throws typed
+  `LengthFinishReasonError` on `finish_reason: "length"`, and throws
+  `StructuredOutputParseError` on local validation failures without retrying
+  the billed request.
+- `client.chat.completions.stream()` returning `ChatCompletionStream<T>`:
+  automatically sends `stream: true` and `stream_options: { include_usage: true }`,
+  emits `content`, `reasoning`, `toolCall`, `chunk`, `error`, and `end`,
+  accumulates the final completion (`finalChatCompletion()`, `finalContent()`,
+  `finalMessage()`, `finalUsage()`, `finalDevup()`), supports optional schema
+  parsing and `abort()`, and surfaces in-band errors after HTTP 200 as the
+  typed `DevupAPIError`.
+- `client.chat.completions.runTools()` for bounded multi-turn tool execution
+  with `DEFAULT_MAX_TOOL_ITERATIONS` (10), `MaxToolIterationsError`, abort
+  propagation, aggregated token `usage`, per-turn `_devup` list, and
+  tool-error feedback to the model. Every iteration sends a separate billed
+  request under the unchanged billed retry policy.
+- `client.audio.uploadReference()` for `POST /v1/audio/upload-reference`:
+  upload an MP3, WAV, or M4A clip for voice-cloning speech requests. Exports
+  `ReferenceAudioUploadParams` and `ReferenceAudioUploadResponse`.
+- Typed `rateLimit` (`RateLimitInfo | null`) and `parseRateLimit(headers)` on
+  `.withResponse()`, `Stream`, `ChatCompletionStream`, and `DevupAPIError`,
+  parsed from `X-RateLimit-*` response headers.
+- `NOTICE_CODES` (`KnownNoticeCode`, `NoticeCode`) and `ERROR_CODES`
+  (`KnownErrorCode`, `ErrorCode`) constants covering documented customer-facing
+  notice and public API error codes as open string unions.
+- Full OpenAPI 1.7.0 type updates: `"developer"` message role, `refusal` on
+  `ChatCompletionMessage` and `ChatCompletionChunkDelta`, `top_logprobs`,
+  `logit_bias`, `metadata`, `verbosity`, `safety_identifier`,
+  `prompt_cache_key`, `prompt_cache_options`, `DevUpBilling.latency_ms`,
+  `DevUpStreamBilling` (`latency_ms`, `ttft_ms`) on `ChatCompletionChunk._devup`
+  and `ResponseStreamEvent._devup`, and `ModelObject.video_params` with
+  `VideoParams`, `VideoParamsResolution`, `VideoParamsOption`,
+  `VideoParamsInputs`, and `VideoParamsReferenceKind`.
+
 ## [4.3.1]
 
 No breaking changes. A request whose answer carries `x-should-retry: false`

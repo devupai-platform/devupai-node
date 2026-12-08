@@ -1,3 +1,5 @@
+import type { RateLimitInfo } from "./errors";
+
 /** The result of {@link APIPromise.withResponse}. */
 export interface WithResponse<T> {
     /** The same value the promise resolves to. */
@@ -10,6 +12,8 @@ export interface WithResponse<T> {
     clientRequestId: string | null;
     /** Informational notices from the `X-DEVUP-Warnings` response header. */
     warnings: string[];
+    /** Parsed `X-RateLimit-*` response headers, or `null` when absent. */
+    rateLimit: RateLimitInfo | null;
 }
 
 /**

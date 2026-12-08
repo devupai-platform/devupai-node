@@ -22,7 +22,8 @@ describe("x-client-request-id", () => {
         expect(result.requestId).toBe(REQ_ID_2);
         expect(result.clientRequestId).toBe(CLIENT_ID);
         expect(result.response.headers.get("x-client-request-id")).toBe(CLIENT_ID);
-        expect(Object.keys(result).sort()).toEqual(["clientRequestId", "data", "requestId", "response", "warnings"]);
+        expect(result.rateLimit).toBeNull();
+        expect(Object.keys(result).sort()).toEqual(["clientRequestId", "data", "rateLimit", "requestId", "response", "warnings"]);
     });
 
     it("clientRequestId is null when the header is absent", async () => {

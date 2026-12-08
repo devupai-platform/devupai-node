@@ -30,6 +30,9 @@ type OmitKnown<T, K extends PropertyKey> = { [P in keyof T as P extends K ? neve
 /** Billing metadata and notices attached to a response (`_devup`). Every field is optional; check for it before reading it. */
 export type DevUpBilling = Schemas["DevUpBilling"];
 
+/** Billing and timing metadata attached to the final chunk or event of a billed stream (`_devup`). */
+export type DevUpStreamBilling = Schemas["DevUpStreamBilling"];
+
 /** Token usage of a chat completion. */
 export type TokenUsage = Schemas["TokenUsage"];
 
@@ -66,6 +69,34 @@ export type ChatCompletion = Schemas["ChatCompletionResponse"];
 
 /** The request body of `POST /v1/chat/completions`. */
 export type ChatCompletionCreateParams = Schemas["ChatCompletionRequest"];
+
+/** The request body of `POST /v1/chat/completions/count_tokens`. */
+export type ChatCompletionCountTokensParams = ChatCompletionCreateParams;
+
+/** An informational notice returned by `POST /v1/chat/completions/count_tokens`. */
+export type ChatCompletionNotice = Schemas["ChatCompletionNotice"];
+
+/** Cost and output-token estimate returned by `POST /v1/chat/completions/count_tokens`. */
+export type ChatCompletionCostEstimate = Schemas["ChatCompletionCostEstimate"];
+
+/** The response of `POST /v1/chat/completions/count_tokens`. */
+export type ChatCompletionTokenCountResponse = Schemas["ChatCompletionTokenCountResponse"];
+
+/** A chat completion message augmented with the parsed structured output value. */
+export type ParsedChatCompletionMessage<T> = ChatCompletionMessage & {
+    /** The parsed structured output value, or `null` when the model refused or no schema was requested. */
+    parsed: T | null;
+};
+
+/** One choice of a parsed chat completion. */
+export type ParsedChatCompletionChoice<T> = Omit<ChatCompletionChoice, "message"> & {
+    message?: ParsedChatCompletionMessage<T>;
+};
+
+/** The response of `chat.completions.parse()` and schema-backed `chat.completions.stream().finalChatCompletion()`. */
+export type ParsedChatCompletion<T> = Omit<ChatCompletion, "choices"> & {
+    choices: ParsedChatCompletionChoice<T>[];
+};
 
 /** The request body of a streaming chat completion (`stream: true`). */
 export type ChatCompletionCreateParamsStreaming = Omit<ChatCompletionCreateParams, "stream"> & {
@@ -258,6 +289,17 @@ export type TranscriptionResponse = Schemas["TranscriptionResponse"];
 /** The JSON response of a transcription with `response_format` `verbose_json`. */
 export type TranscriptionVerboseResponse = Schemas["TranscriptionVerboseResponse"];
 
+/** Parameters for uploading a reference audio clip via `POST /v1/audio/upload-reference`. */
+export interface ReferenceAudioUploadParams {
+    /** The reference audio file (MP3, WAV, or M4A). */
+    file: BinaryInput;
+    /** Optional filename to attach to the multipart `file` part. */
+    filename?: string;
+}
+
+/** The response of `POST /v1/audio/upload-reference`. */
+export type ReferenceAudioUploadResponse = Schemas["ReferenceAudioUploadResponse"];
+
 // ---------------------------------------------------------------------------
 // Video
 // ---------------------------------------------------------------------------
@@ -325,6 +367,21 @@ export type VideoEditCreateParams = Omit<Schemas["VideoEditRequest"], "video" | 
 
 /** The response of a video generation or edit. */
 export type VideoGenerationResponse = Schemas["VideoGenerationResponse"];
+
+/** Video generation options supported by a model (`video_params` of {@link ModelObject}). */
+export type VideoParams = Schemas["VideoParams"];
+
+/** One resolution preset listed in `video_params.resolutions`. */
+export type VideoParamsResolution = Schemas["VideoParamsResolution"];
+
+/** One video option listed in `video_params.options`. */
+export type VideoParamsOption = Schemas["VideoParamsOption"];
+
+/** Input frame and reference limits listed in `video_params.inputs`. */
+export type VideoParamsInputs = Schemas["VideoParamsInputs"];
+
+/** Per-kind limits for reference media listed in `video_params.inputs.references.kinds`. */
+export type VideoParamsReferenceKind = Schemas["VideoParamsReferenceKind"];
 
 // ---------------------------------------------------------------------------
 // Models, account and health

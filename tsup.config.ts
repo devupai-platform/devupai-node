@@ -24,6 +24,7 @@ export default defineConfig([
     // clean in one could remove files the other has just written.
     // `npm run build` removes `dist/` first with scripts/clean-dist.mjs.
     clean: false,
+    external: ["zod"],
   },
   {
     entry: { provider: "src/provider.ts" },

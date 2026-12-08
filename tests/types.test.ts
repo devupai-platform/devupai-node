@@ -2,25 +2,55 @@
 // The runtime part only makes sure the file loads; the checks are done by the compiler.
 import { describe, expect, expectTypeOf, it } from "vitest";
 import DevupAI, {
+    ChatCompletionStream,
+    DEFAULT_MAX_TOOL_ITERATIONS,
+    ERROR_CODES,
+    LengthFinishReasonError,
+    MaxToolIterationsError,
+    NOTICE_CODES,
     Stream,
+    StructuredOutputParseError,
+    jsonSchemaResponseFormat,
+    parseRateLimit,
+    standardSchemaResponseFormat,
+    zodResponseFormat,
     type APIPromise,
     type ChatCompletion,
     type ChatCompletionChunk,
+    type ChatCompletionCostEstimate,
+    type ChatCompletionCountTokensParams,
     type ChatCompletionCreateParams,
     type ChatCompletionDeltaChunk,
+    type ChatCompletionNotice,
+    type ChatCompletionTokenCountResponse,
+    type ChatCompletionToolRunResult,
     type DevUpBilling,
+    type DevUpStreamBilling,
     type DevupAPIError,
     type EmbeddingCreateResponse,
+    type ErrorCode,
     type ErrorResponse,
+    type KnownErrorCode,
+    type KnownNoticeCode,
     type ModelObject,
+    type NoticeCode,
+    type ParsedChatCompletion,
+    type RateLimitInfo,
+    type ReferenceAudioUploadResponse,
     type RerankCreateParams,
     type ResponseObject,
     type ResponseStreamEvent,
     type TokenUsage,
     type TranscriptionResponse,
     type TranscriptionVerboseResponse,
+    type VideoParams,
+    type VideoParamsInputs,
+    type VideoParamsOption,
+    type VideoParamsReferenceKind,
+    type VideoParamsResolution,
     type WithResponse,
 } from "../src/index";
+import * as z from "zod";
 // @ts-expect-error ChatCompletionBillingChunk was removed in 4.0.0
 import type { ChatCompletionBillingChunk } from "../src/index";
 import { createDevupAI } from "../src/provider";
@@ -55,7 +85,7 @@ function typeChecks(client: DevupAI): void {
     };
     void onChunk;
     expectTypeOf<ChatCompletionChunk["usage"]>().toEqualTypeOf<TokenUsage | undefined>();
-    expectTypeOf<ChatCompletionChunk["_devup"]>().toEqualTypeOf<DevUpBilling | undefined>();
+    expectTypeOf<ChatCompletionChunk["_devup"]>().toEqualTypeOf<DevUpStreamBilling | undefined>();
 
     // "_devup" in chunk does not narrow to a billing-only member: choices stay available.
     const narrow = (chunk: ChatCompletionChunk): ChatCompletionChunk["choices"] => {
@@ -142,6 +172,96 @@ function typeChecks(client: DevupAI): void {
     const integration = createDevupAI({ apiKey: TEST_KEY, models: [{ id: MODEL_A, supports: { structured_output: true } }] });
     // @ts-expect-error completionModel was removed in 4.0.0
     void integration.completionModel;
+
+    // 4.4.0 additions: countTokens, parse, stream, runTools, uploadReference, rateLimit, codes, video_params.
+    const countParams: ChatCompletionCountTokensParams = {
+        model: MODEL_A,
+        messages: [{ role: "developer", content: "Be concise." }],
+        top_logprobs: 3,
+        logit_bias: { "42": 1 },
+        metadata: { tag: "v44" },
+        verbosity: "low",
+        safety_identifier: "user-hash",
+        prompt_cache_key: "prefix-1",
+        prompt_cache_options: { mode: "explicit", ttl: "5m" },
+    };
+    const countPromise = client.chat.completions.countTokens(countParams);
+    expectTypeOf(countPromise).toEqualTypeOf<APIPromise<ChatCompletionTokenCountResponse>>();
+    expectTypeOf<ChatCompletionTokenCountResponse["estimate"]>().toEqualTypeOf<ChatCompletionCostEstimate>();
+    expectTypeOf<ChatCompletionTokenCountResponse["notices"]>().toEqualTypeOf<ChatCompletionNotice[] | undefined>();
+
+    const schema = z.object({ answer: z.string(), score: z.number() });
+    const parsedPromise = client.chat.completions.parse({
+        model: MODEL_A,
+        messages: [{ role: "user", content: "Hi" }],
+        response_format: zodResponseFormat(schema, "answer_schema"),
+    });
+    expectTypeOf(parsedPromise).toEqualTypeOf<APIPromise<ParsedChatCompletion<{ answer: string; score: number }>>>();
+
+    const jsonParsed = client.chat.completions.parse({
+        model: MODEL_A,
+        messages: [{ role: "user", content: "Hi" }],
+        response_format: jsonSchemaResponseFormat({ type: "object" }, "plain", {
+            validate: (raw) => ({ ok: Boolean(raw) }),
+        }),
+    });
+    expectTypeOf(jsonParsed).toEqualTypeOf<APIPromise<ParsedChatCompletion<{ ok: boolean }>>>();
+
+    const stdFormat = standardSchemaResponseFormat(
+        {
+            "~standard": {
+                version: 1 as const,
+                vendor: "test",
+                validate: (v: unknown) => ({ value: v as { ok: boolean } }),
+            },
+        },
+        { type: "object" },
+        "std",
+    );
+    expectTypeOf(
+        client.chat.completions.parse({
+            model: MODEL_A,
+            messages: [{ role: "user", content: "Hi" }],
+            response_format: stdFormat,
+        }),
+    ).toEqualTypeOf<APIPromise<ParsedChatCompletion<{ ok: boolean }>>>();
+
+    const helperStream = client.chat.completions.stream({
+        model: MODEL_A,
+        messages: [{ role: "user", content: "Hi" }],
+    });
+    expectTypeOf(helperStream).toEqualTypeOf<ChatCompletionStream<null>>();
+    expectTypeOf(helperStream.finalDevup()).toEqualTypeOf<Promise<DevUpStreamBilling | null>>();
+    expectTypeOf(helperStream.rateLimit).toEqualTypeOf<RateLimitInfo | null>();
+
+    const toolRunPromise = client.chat.completions.runTools({
+        model: MODEL_A,
+        messages: [{ role: "user", content: "Hi" }],
+        maxIterations: DEFAULT_MAX_TOOL_ITERATIONS,
+        tools: [{ type: "function", function: { name: "noop", run: () => "ok" } }],
+    });
+    expectTypeOf(toolRunPromise).toEqualTypeOf<Promise<ChatCompletionToolRunResult>>();
+
+    const uploadPromise = client.audio.uploadReference({ file: new Blob(), filename: "sample.wav" });
+    expectTypeOf(uploadPromise).toEqualTypeOf<APIPromise<ReferenceAudioUploadResponse>>();
+
+    expectTypeOf<WithResponse<ChatCompletion>["rateLimit"]>().toEqualTypeOf<RateLimitInfo | null>();
+    expectTypeOf<Stream<ChatCompletionChunk>["rateLimit"]>().toEqualTypeOf<RateLimitInfo | null>();
+    expectTypeOf<DevupAPIError["rateLimit"]>().toEqualTypeOf<RateLimitInfo | null>();
+    expectTypeOf(parseRateLimit(new Headers())).toEqualTypeOf<RateLimitInfo | null>();
+
+    expectTypeOf<ModelObject["video_params"]>().toEqualTypeOf<VideoParams | undefined>();
+    expectTypeOf<VideoParams["resolutions"]>().toEqualTypeOf<VideoParamsResolution[] | undefined>();
+    expectTypeOf<VideoParams["options"]>().toEqualTypeOf<VideoParamsOption[] | undefined>();
+    expectTypeOf<VideoParams["inputs"]>().toEqualTypeOf<VideoParamsInputs | undefined>();
+    expectTypeOf<NonNullable<NonNullable<VideoParamsInputs["references"]>["kinds"]["video"]>>().toEqualTypeOf<VideoParamsReferenceKind>();
+
+    // Open unions for NoticeCode and ErrorCode accept both known codes and future codes.
+    const knownNotice: KnownNoticeCode = NOTICE_CODES[0];
+    const openNotice: NoticeCode = "future_notice_code";
+    const knownError: KnownErrorCode = ERROR_CODES[0];
+    const openError: ErrorCode = "future_error_code";
+    void [knownNotice, openNotice, knownError, openError, LengthFinishReasonError, StructuredOutputParseError, MaxToolIterationsError];
 }
 
 describe("type tests (compile-time; see tsconfig.test.json)", () => {

@@ -83,7 +83,10 @@ Upgrading from 3.x? Read [MIGRATION_V3_TO_V4.md](https://github.com/devupai-plat
 - [Capability Matrix](#capability-matrix)
 - [Core SDK](#core-sdk)
   - [Chat Completions](#chat-completions)
+  - [Token Counting](#token-counting)
+  - [Structured Outputs (`parse`)](#structured-outputs-parse)
   - [Streaming](#streaming)
+  - [Tool Runner (`runTools`)](#tool-runner-runtools)
   - [Reasoning Output](#reasoning-output)
   - [Responses API](#responses-api)
   - [Images](#images)
@@ -132,6 +135,7 @@ Upgrading from 3.x? Read [MIGRATION_V3_TO_V4.md](https://github.com/devupai-plat
 ## Requirements
 
 - Node.js **22.0.0** or later.
+- Optional: `zod` **4.x** (`>=4.0.0 <5.0.0`) when using `zodResponseFormat()` with `chat.completions.parse()` or `chat.completions.stream()`. Zod v3 is not supported; use `standardSchemaResponseFormat()` or `jsonSchemaResponseFormat()` instead.
 - For `devupai/ai`: the peers `@ai-sdk/openai-compatible` 3 and `@ai-sdk/provider` 4. The integration requires `ai` 7 in your app and is ESM-only.
 
 ---
@@ -199,6 +203,10 @@ key with [`client.models.list()`](#models-balance-and-health).
 | Capability           | SDK method                             | API key sent             |
 | -------------------- | -------------------------------------- | ------------------------ |
 | Chat completions     | `client.chat.completions.create()`     | Yes                      |
+| Token counting       | `client.chat.completions.countTokens()`| Yes                      |
+| Structured outputs   | `client.chat.completions.parse()`      | Yes                      |
+| Managed streaming    | `client.chat.completions.stream()`     | Yes                      |
+| Tool runner          | `client.chat.completions.runTools()`   | Yes                      |
 | Responses            | `client.responses.create()`            | Yes                      |
 | Image generation     | `client.images.generate()`             | Yes                      |
 | Image editing        | `client.images.edit()`                 | Yes                      |
@@ -206,6 +214,7 @@ key with [`client.models.list()`](#models-balance-and-health).
 | Embeddings           | `client.embeddings.create()`           | Yes                      |
 | Reranking            | `client.rerank.create()`               | Yes                      |
 | Text-to-speech       | `client.audio.speech.create()`         | Yes                      |
+| Voice reference clip | `client.audio.uploadReference()`       | Yes                      |
 | Transcription        | `client.audio.transcriptions.create()` | Yes                      |
 | Video generation     | `client.video.generations.create()`    | Yes                      |
 | Video editing        | `client.video.edits.create()`          | Yes                      |
@@ -256,6 +265,97 @@ async function generateResponse() {
 }
 
 generateResponse().catch(console.error);
+```
+
+`messages` accepts `"developer"`, `"system"`, `"user"`, `"assistant"`, and
+`"tool"` roles. Requests also support typed `top_logprobs`, `logit_bias`,
+`metadata`, `verbosity`, `safety_identifier`, `prompt_cache_key`,
+`prompt_cache_options`, and `stream_options`. Non-streaming chat responses can
+include `_devup.latency_ms`, and streamed responses include
+`DevUpStreamBilling` (`latency_ms` and `ttft_ms`).
+
+## Token Counting
+
+Estimate input tokens and DZD cost before running a chat completion with
+`client.chat.completions.countTokens()`. This endpoint is not billed and uses
+the non-billed retry policy.
+
+```typescript
+import DevupAI from "devupai";
+
+const client = new DevupAI({
+  apiKey: process.env.DEVUP_API_KEY!,
+});
+
+async function countTokens() {
+  const { data, rateLimit, warnings } = await client.chat.completions
+    .countTokens({
+      model: "<model-id>",
+      messages: [
+        { role: "developer", content: "Be concise." },
+        { role: "user", content: "Summarize the history of Algiers." },
+      ],
+      max_tokens: 256,
+    })
+    .withResponse();
+
+  console.log("Estimated input tokens:", data.input_tokens);
+  console.log("Estimated input cost (DZD):", data.estimate.input_cost_dzd);
+  console.log("Remaining requests:", rateLimit?.remaining);
+  console.log("Warnings:", warnings);
+}
+
+countTokens().catch(console.error);
+```
+
+## Structured Outputs (`parse`)
+
+`client.chat.completions.parse()` sends one chat completion request, parses the
+JSON reply, validates it locally, and exposes the typed value on
+`choices[0].message.parsed`.
+
+- **Zod v4 (optional peer dependency):** pass `zodResponseFormat(schema, name)`.
+  Zod v3 has no built-in JSON Schema serializer and is not supported (passing a
+  Zod v3 schema throws a `TypeError`).
+- **Standard Schema v1 + explicit JSON Schema:** pass
+  `standardSchemaResponseFormat(schema, jsonSchema, name)`.
+- **Plain JSON Schema + optional validator:** pass
+  `jsonSchemaResponseFormat(jsonSchema, name, { validate })`.
+- If the model returns `message.refusal`, `message.parsed` is `null` and no
+  error is thrown.
+- If `finish_reason` is `"length"`, `parse()` throws `LengthFinishReasonError`
+  with the raw `completion` attached.
+- If local JSON parsing or schema validation fails, `parse()` throws
+  `StructuredOutputParseError` with `rawContent`, `requestId`, `warnings`, and
+  `notices`.
+- Server HTTP 400 errors such as `structured_output_mismatch` remain
+  `BadRequestError` (`DevupAPIError`).
+- `parse()` never retries on its own: one call is one billed request.
+
+```typescript
+import * as z from "zod";
+import DevupAI, { zodResponseFormat } from "devupai";
+
+const client = new DevupAI({
+  apiKey: process.env.DEVUP_API_KEY!,
+});
+
+const Summary = z.object({
+  title: z.string(),
+  points: z.array(z.string()),
+});
+
+async function parseSummary() {
+  const completion = await client.chat.completions.parse({
+    model: "<model-id>",
+    messages: [{ role: "user", content: "Summarize three facts about Algeria." }],
+    response_format: zodResponseFormat(Summary, "algeria_summary"),
+  });
+
+  console.log(completion.choices[0]?.message?.parsed);
+}
+
+parseSummary().catch(console.error);
 ```
 
 ## Streaming
@@ -315,6 +415,99 @@ Breaking out of the loop, or calling `stream.abort()`, closes the connection.
 If the API reports an error after the stream has started, the loop throws a
 [`DevupAPIError`](#error-handling) carrying the error's `code` and the stream's
 `requestId`.
+
+### Managed Stream Helper (`stream`)
+
+For event callbacks, tool-call accumulation, and a final assembled completion,
+use `client.chat.completions.stream()`. It sets `stream: true` and
+`stream_options: { include_usage: true }`, skips SSE keep-alive comments,
+surfaces in-band errors after HTTP 200 as the typed `DevupAPIError`, and
+supports optional structured-output parsing when given a schema
+`response_format`.
+
+```typescript
+import DevupAI from "devupai";
+
+const client = new DevupAI({
+  apiKey: process.env.DEVUP_API_KEY!,
+});
+
+async function managedStream() {
+  const stream = client.chat.completions.stream({
+    model: "<model-id>",
+    messages: [{ role: "user", content: "Write a short poem about Algiers." }],
+  });
+
+  stream
+    .on("content", (delta) => process.stdout.write(delta))
+    .on("toolCall", (call) => console.log("Tool call:", call.function.name))
+    .on("end", () => console.log("\nDone."));
+
+  const completion = await stream.finalChatCompletion();
+  console.log("Usage:", await stream.finalUsage());
+  console.log("Billing:", await stream.finalDevup());
+  console.log("Final text:", completion.choices[0]?.message?.content);
+}
+
+managedStream().catch(console.error);
+```
+
+## Tool Runner (`runTools`)
+
+`client.chat.completions.runTools()` runs a bounded multi-turn tool loop until
+the model returns a message without tool calls or `maxIterations`
+(`DEFAULT_MAX_TOOL_ITERATIONS = 10`) is reached, in which case it throws
+`MaxToolIterationsError`.
+
+> **Billing note:** Every iteration in `runTools()` sends a separate billed
+> `POST /v1/chat/completions` request under the standard billed retry policy.
+
+- Pass `signal` in the request options to stop the loop early.
+- If a tool's `run()` handler throws, the error message is sent back to the
+  model as a JSON tool result without silently retrying the tool or the model
+  call.
+- The returned object aggregates `usage` across all turns and lists each turn's
+  `_devup` metadata in `devups`.
+
+```typescript
+import DevupAI, { DEFAULT_MAX_TOOL_ITERATIONS } from "devupai";
+
+const client = new DevupAI({
+  apiKey: process.env.DEVUP_API_KEY!,
+});
+
+async function runWithTools() {
+  const result = await client.chat.completions.runTools({
+    model: "<model-id>",
+    maxIterations: DEFAULT_MAX_TOOL_ITERATIONS,
+    messages: [{ role: "user", content: "What is 19 + 23?" }],
+    tools: [
+      {
+        type: "function",
+        function: {
+          name: "add",
+          description: "Add two numbers.",
+          parameters: {
+            type: "object",
+            properties: {
+              a: { type: "number" },
+              b: { type: "number" },
+            },
+            required: ["a", "b"],
+          },
+          run: ({ a, b }: { a: number; b: number }) => ({ sum: a + b }),
+        },
+      },
+    ],
+  });
+
+  console.log("Answer:", result.finalContent);
+  console.log("Iterations:", result.iterations);
+  console.log("Total tokens:", result.usage.total_tokens);
+}
+
+runWithTools().catch(console.error);
+```
 
 ---
 
@@ -752,6 +945,38 @@ createSpeech().catch(console.error);
 </details>
 
 <details>
+<summary><strong>Upload voice reference audio</strong></summary>
+
+Upload an MP3, WAV, or M4A reference audio clip with
+`client.audio.uploadReference()` and pass the returned `url` as
+`referenceAudioUrl` to a voice-cloning model on `client.audio.speech.create()`.
+
+```typescript
+import { readFile } from "node:fs/promises";
+import DevupAI from "devupai";
+
+const client = new DevupAI({
+  apiKey: process.env.DEVUP_API_KEY!,
+});
+
+async function uploadVoiceClip() {
+  const clip = new Blob([await readFile("voice-sample.wav")], {
+    type: "audio/wav",
+  });
+  const uploaded = await client.audio.uploadReference({
+    file: clip,
+    filename: "voice-sample.wav",
+  });
+
+  console.log("Reference URL:", uploaded.url, "Bytes:", uploaded.size);
+}
+
+uploadVoiceClip().catch(console.error);
+```
+
+</details>
+
+<details>
 <summary><strong>Speech-to-text</strong></summary>
 
 `response_format` `json` and `verbose_json` return an object; `text`, `srt`, and
@@ -1053,7 +1278,9 @@ response with its `ETag` header. An `If-None-Match` header given in `headers`
 `null` to the result type.
 
 Image models also carry `image_params`, their image options; see
-[Model Options](#model-options).
+[Model Options](#model-options). Video models can carry `video_params`
+(`VideoParams`) describing resolutions, options, and input frame or reference
+limits.
 
 A model object can also carry `family`, a short key for the model's family.
 It is present when the model belongs to a family and absent otherwise, so
@@ -1516,6 +1743,7 @@ method: `.withResponse()`. It resolves to:
 | `requestId` | `string \| null` | The `x-request-id` header. Include it when you contact support.     |
 | `clientRequestId` | `string \| null` | The `x-client-request-id` header.                             |
 | `warnings`  | `string[]`       | Notice codes from the `X-DEVUP-Warnings` header (empty when none).  |
+| `rateLimit` | `RateLimitInfo \| null` | Parsed `X-RateLimit-*` request and token limit headers, or `null` when absent. |
 
 ```typescript
 import DevupAI from "devupai";
@@ -1545,8 +1773,13 @@ main().catch(console.error);
 ```
 
 Streams expose the same information directly: `stream.response`,
-`stream.requestId`, `stream.clientRequestId`, and `stream.warnings`. Errors carry `requestId`,
-`clientRequestId`, and `warnings` too.
+`stream.requestId`, `stream.clientRequestId`, `stream.warnings`, and
+`stream.rateLimit`. Errors carry `requestId`, `clientRequestId`, `warnings`,
+and `rateLimit` too.
+
+`NOTICE_CODES` and `ERROR_CODES` are exported as `readonly` arrays alongside
+open string union types `NoticeCode` and `ErrorCode` so you can check known
+codes while staying compatible with future codes added by the API.
 
 `warnings` lists the notice codes of the `X-DEVUP-Warnings` response header,
 split at the commas (for example `parameter_not_supported`). The header is
@@ -1573,8 +1806,9 @@ with the error. A 500 answer is not retried.
 
 | Requests | Retried on |
 | -------- | ---------- |
-| Billed requests: chat completions, Responses, embeddings, rerank, `images.generate()`, `images.edit()`, speech, transcriptions, video generations and edits, `inference.run()` | 429 and 503, and a connection that could not be opened |
-| Other requests: models, balance, account profile and picture, health, `images.download()` | 408, 429, 502, 503, and 504, and connection errors |
+| Billed requests: chat completions (`create()`, `parse()`, `stream()`, `runTools()`), Responses, embeddings, rerank, `images.generate()`, `images.edit()`, speech, transcriptions, video generations and edits, `inference.run()` | 429 and 503, and a connection that could not be opened |
+| Non-billed uploads with side effects: `audio.uploadReference()` | 429 and 503, and a connection that could not be opened |
+| Other requests: `chat.completions.countTokens()`, models, balance, account profile and picture, health, `images.download()` | 408, 429, 502, 503, and 504, and connection errors |
 
 On billed requests, a 408, 502 or 504 answer, or a connection lost after the
 request may have been sent, is returned to you without a retry, because the
@@ -1703,6 +1937,7 @@ in 4.3.0. Like the other classes, they extend `DevupAPIError`, so existing
 | `retryAfter`   | `string \| null`         | Raw `Retry-After` response header value.                                 |
 | `retryAfterMs` | `number \| null`         | Suggested wait in milliseconds, when the response gives one.             |
 | `warnings`     | `string[]`               | Notice codes from the `X-DEVUP-Warnings` header (empty when none).       |
+| `rateLimit`    | `RateLimitInfo \| null`  | Parsed `X-RateLimit-*` headers from the response, or `null` when absent. |
 | `headers`      | `Record<string, string>` | Response headers, with lower-case names.                                 |
 | `cause`        | `unknown`                | The underlying error, when available.                                    |
 

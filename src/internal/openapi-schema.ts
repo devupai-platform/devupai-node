@@ -15,9 +15,33 @@ export interface paths {
         put?: never;
         /**
          * Create a chat completion
-         * @description Generates a model response for the given conversation. Supports streaming via `stream: true` (SSE). Non-streaming responses include a `_devup` billing metadata object. The request body can be up to 10,485,760 bytes (10 MiB), Base64-encoded image and PDF data included; a larger body returns HTTP 413 `payload_too_large`.
+         * @description Generates a model response for the given conversation. Supports streaming via `stream: true` (SSE). Non-streaming responses include a `_devup` billing metadata object; a stream carries it on its last chunk, the one with `usage`. The request body can be up to 10,485,760 bytes (10 MiB), Base64-encoded image and PDF data included; a larger body returns HTTP 413 `payload_too_large`.
          */
         post: operations["createChatCompletion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/chat/completions/count_tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate tokens and cost for a chat completion
+         * @description Estimates the input token count, estimated input cost in DZD, and maximum cost ceiling in DZD for a chat completion request without calling a model or charging your account. Takes the exact same request body as `POST /v1/chat/completions` and applies the same request validation and per-model capability checks.
+         *     The returned `input_tokens` count is an estimate and the model's own tokenizer can differ. Media inputs (`image`, `file`, `audio`, `video`) are not tokenized and are listed in `media_not_tokenized` when present. JSON schema compilation is not run on this endpoint, so `schema_validation_skipped` is not emitted.
+         *     With an account API key, when your balance covers fewer output tokens than requested and the request has no tools, the estimate caps output tokens to what your balance covers and includes `max_tokens_capped_by_balance`. With a scoped token, the estimate does not apply the token's spending limit.
+         *     Notices describe what the chat request would do with this body and are returned both in `notices` and in the `X-DEVUP-Warnings` header.
+         *     The request body can be up to 10,485,760 bytes (10 MiB), Base64-encoded image and PDF data included; a larger body returns HTTP 413 `payload_too_large`.
+         */
+        post: operations["countChatCompletionTokens"];
         delete?: never;
         options?: never;
         head?: never;
@@ -35,7 +59,7 @@ export interface paths {
         put?: never;
         /**
          * Create a model response
-         * @description Generates a model response using the OpenAI-compatible Responses API. Works with any text model in the catalog; pass its model id as `model`. Set `stream: true` to receive the response as Server-Sent Events. Responses are not stored (`store` is always `false`). A non-streaming request returns a Responses object with a `_devup` billing metadata object. The request body can be up to 10,485,760 bytes (10 MiB); a larger body returns HTTP 413 `payload_too_large`.
+         * @description Generates a model response using the OpenAI-compatible Responses API. Works with any text model in the catalog; pass its model id as `model`. Set `stream: true` to receive the response as Server-Sent Events. Responses are not stored (`store` is always `false`). A non-streaming request returns a Responses object with a `_devup` billing metadata object; a stream carries it on its `response.completed` or `response.incomplete` event. The request body can be up to 10,485,760 bytes (10 MiB); a larger body returns HTTP 413 `payload_too_large`.
          */
         post: operations["createResponse"];
         delete?: never;
@@ -204,6 +228,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/audio/upload-reference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a voice reference audio clip
+         * @description Uploads an MP3, WAV, or M4A audio clip for use as `referenceAudioUrl` on `POST /v1/audio/speech` with voice-cloning models. Accepts `multipart/form-data` with a `file` field up to 10 MB (10,485,760 bytes). The audio format is determined from the file bytes rather than the file name or declared content type. Only the account that uploaded the clip can use the returned URL. This endpoint is not charged.
+         */
+        post: operations["uploadReferenceAudio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/video/generations": {
         parameters: {
             query?: never;
@@ -278,6 +322,8 @@ export interface paths {
         /**
          * Native model inference
          * @description Sends a JSON payload in the model's own request format to the specified model. The model path uses an `organization/model-name` format (e.g., `deepseek-ai/DeepSeek-V4-Pro`). The request body schema is model-dependent — consult the model's documentation for supported parameters.
+         *
+         *     A text generation model takes the text in `input` and the output limit in `max_new_tokens`, both at the top level (`inputs` and `parameters.max_new_tokens` are also accepted). `max_new_tokens`, and `max_tokens` or `parameters.max_new_tokens` when sent, is a whole number between 1 and the model's `max_output_tokens` from `GET /v1/models`; another value returns HTTP 400 `invalid_max_tokens`. Without `max_new_tokens`, the answer gets a default limit (1024 unless the model sets another, and at most the model's `max_output_tokens`) and carries the notice `max_new_tokens_default_applied` in `_devup.warnings` and the `X-DEVUP-Warnings` header. A text generation request whose body is not a JSON object sent as `application/json` returns HTTP 400 `invalid_request_body`. A text generation request without a webhook that has not finished within 240 seconds returns HTTP 504 and is not billed.
          */
         post: operations["createNativeInference"];
         delete?: never;
@@ -409,7 +455,7 @@ export interface components {
                 code: string;
             };
         };
-        /** @description Billing metadata embedded in successful metered API JSON responses. Excluded from raw binary responses, plain-text transcriptions (`text`, `srt` and `vtt`), and free utility endpoints. `cost_dzd` and `balance_dzd` always appear together. On chat completions and Responses, a `_devup` without them carries only `request_id` and `warnings`. */
+        /** @description Billing metadata embedded in successful metered API JSON responses. Excluded from raw binary responses, plain-text transcriptions (`text`, `srt` and `vtt`), and free utility endpoints. `cost_dzd` and `balance_dzd` always appear together. On chat completions, a `_devup` without them carries `request_id`, `latency_ms` and, when any, `warnings`; on Responses, inference and embeddings, a `_devup` without them carries only `request_id` and `warnings`; on rerank, a `_devup` without them carries only `request_id`. */
         DevUpBilling: {
             /**
              * Format: double
@@ -423,10 +469,33 @@ export interface components {
             balance_dzd?: number;
             /** @description Equal to the `x-request-id` response header. Returned by chat completions, Responses, embeddings, rerank, image generation, image edits, speech, transcription, inference and video. */
             request_id?: string;
-            /** @description Informational notices about how the request was handled. Returned by chat completions and Responses without streaming, by video generation, and by image generation and image edits on models that list image options, only when there is at least one. */
+            /** @description Informational notices about how the request was handled. Returned by chat completions and Responses without streaming (streams: `DevUpStreamBilling`), by video generation, by image generation and image edits, by embeddings, by transcriptions (`json` and `verbose_json`), and by inference, only when there is at least one. Their codes are in the `X-DEVUP-Warnings` header. */
             warnings?: string[];
             /** @description `POST /v1/video/generations` only: present when `response_format` is `b64_json` and the video is larger than the size returned inline. The video is then returned as a URL in `data[].url`, and this note says so. */
             note?: string;
+            /** @description Total response time in milliseconds, measured with a monotonic clock from the start of request handling. Returned on chat completions. */
+            latency_ms?: number;
+        };
+        /** @description The `_devup` that ends a billed stream: on the last chat completion chunk (the one with `usage`), and at the top level of the Responses `response.completed` and `response.incomplete` events. The same fields and values as `DevUpBilling` on a request without streaming, except that `cost_dzd` and `balance_dzd` are null when the cost is not known yet when the stream ends; the request's cost is then shown on the Usage page of the dashboard. On chat completion streams, `latency_ms` and `ttft_ms` are also included even when `cost_dzd` is null. */
+        DevUpStreamBilling: {
+            /**
+             * Format: double
+             * @description Cost of this request in Algerian Dinar, or null when it is not known yet when the stream ends.
+             */
+            cost_dzd: number | null;
+            /**
+             * Format: double
+             * @description Remaining account balance in Algerian Dinar after this request. Null exactly when `cost_dzd` is null.
+             */
+            balance_dzd: number | null;
+            /** @description Equal to the `x-request-id` response header. */
+            request_id: string;
+            /** @description The messages of the notices whose codes are in the `X-DEVUP-Warnings` response header, plus any end-of-stream validation notices (`structured_output_not_matched`, `tool_call_arguments_invalid`, `schema_validation_skipped`), only when there is at least one. */
+            warnings?: string[];
+            /** @description Total stream response time in milliseconds, measured with a monotonic clock from the start of request handling. Present on chat completion streams even when `cost_dzd` is null. */
+            latency_ms?: number;
+            /** @description Time to first token in milliseconds on chat completion streams: elapsed time from the start of request handling to the first non-empty content, reasoning, or tool-call delta (chunks carrying only a role are not counted). Satisfies `0 <= ttft_ms <= latency_ms`. Present even when `cost_dzd` is null. */
+            ttft_ms?: number;
         };
         ChatCompletionRequest: {
             /** @description Model identifier (e.g., `deepseek-ai/DeepSeek-V4-Pro`). */
@@ -473,6 +542,19 @@ export interface components {
              * @enum {string}
              */
             service_tier?: "priority" | "flex";
+            /** @description A key that groups requests sharing the same prompt prefix, so they can read the same cached prefix. Send the same key and the same prefix on the request that writes the cache and on the requests that read it. On a model that does not take it, the request is answered without it, with the notice `parameter_not_supported`. See https://docs.devupai.com/docs/prompt-caching */
+            prompt_cache_key?: string;
+            /** @description Prompt cache options. `{"mode": "implicit"}` (with or without `ttl`) is accepted with no additional effect. `{"mode": "explicit", "ttl": "5m" | "1h"}` keeps the prompt prefix cached for 5 minutes or 1 hour on models whose page shows a Prompt cache retention table; the request that sends it writes the cache and is billed at the model's retention write price for that ttl, and cannot be combined with `service_tier`. An unsupported explicit `ttl`, a `service_tier` in the same request, or a model without retention returns HTTP 400 `cache_retention_unsupported`, naming the ttl values the model accepts. See https://docs.devupai.com/docs/prompt-caching */
+            prompt_cache_options?: {
+                /** @enum {string} */
+                mode: "implicit";
+                ttl?: string;
+            } | {
+                /** @enum {string} */
+                mode: "explicit";
+                /** @enum {string} */
+                ttl: "5m" | "1h";
+            };
             /** @description Maximum tokens to generate in the response, with the same rules as `max_tokens`: the largest accepted value is the model's own `max_output_tokens` in `GET /v1/models`, and a larger value returns HTTP 400 `invalid_max_tokens`. Send either `max_tokens` or `max_completion_tokens`; when both are sent, `max_completion_tokens` can take precedence. The value must also leave room for the prompt inside the model's `context_window`; otherwise HTTP 400 `context_length_exceeded`, not billed. */
             max_completion_tokens?: number;
             /**
@@ -493,13 +575,30 @@ export interface components {
             user?: string;
             /** @description Asks for the log probabilities of the output tokens, returned in `choices[].logprobs` by models that provide them. */
             logprobs?: boolean;
+            /** @description Number of most likely alternative tokens (0 to 20) to return at each token position alongside their log probabilities. Requires `logprobs: true`. Supported per model; omitted with notice `parameter_not_supported` when a model does not take it. */
+            top_logprobs?: number;
+            /** @description Map of token IDs to bias values (-100 to 100) that adjust the likelihood of specified tokens appearing in the completion. Supported per model; omitted with notice `parameter_not_supported` when a model does not take it. */
+            logit_bias?: {
+                [key: string]: number;
+            };
+            /**
+             * @description Controls how concise or detailed the model's final reply is (`low`, `medium`, or `high`). Supported per model; omitted with notice `parameter_not_supported` when a model does not take it.
+             * @enum {string}
+             */
+            verbosity?: "low" | "medium" | "high";
+            /** @description A stable, hashed identifier for your end user used for safety monitoring, replacing `user`. */
+            safety_identifier?: string;
+            /** @description Key-value tags attached to the request. Supported per model; omitted with notice `parameter_not_supported` when a model does not take it. */
+            metadata?: {
+                [key: string]: string;
+            };
         };
         ChatMessage: {
             /**
-             * @description The role of the message author.
+             * @description The role of the message author. Models that do not take the `developer` role natively receive `developer` messages as `system` messages, with the notice `developer_role_mapped`.
              * @enum {string}
              */
-            role: "system" | "user" | "assistant" | "tool";
+            role: "developer" | "system" | "user" | "assistant" | "tool";
             /**
              * @description The message content (text or multimodal content parts; see `ChatContentPart`).
              *     Assistant tool-call messages may contain content: null.
@@ -513,6 +612,8 @@ export interface components {
             content: string | components["schemas"]["ChatContentPart"][] | null;
             /** @description The model's reasoning trace when the model produces one; null otherwise. Populated by some reasoning models only — a consumer must not assume it carries content. Reasoning that a model writes inside `content` between <think> or <thinking> tags is moved here, with or without streaming. */
             reasoning_content?: string | null;
+            /** @description Refusal message generated by the model when it declines a request; null or omitted otherwise. */
+            refusal?: string | null;
             /** @description Optional name for the participant. */
             name?: string;
             /** @description Tool calls generated by the assistant. */
@@ -548,6 +649,44 @@ export interface components {
             usage?: components["schemas"]["TokenUsage"];
             /** @description Billing metadata and notices for this response. Present when the response has billing metadata or at least one notice; check for it before reading it. */
             _devup?: components["schemas"]["DevUpBilling"];
+        };
+        ChatCompletionNotice: {
+            /** @description Stable notice code (also listed in the `X-DEVUP-Warnings` header). */
+            code: string;
+            /** @description Human-readable explanation of how the chat request would handle this option. */
+            message: string;
+        };
+        ChatCompletionCostEstimate: {
+            /**
+             * Format: double
+             * @description Estimated input cost in Algerian Dinar for `input_tokens` with zero output tokens.
+             */
+            input_cost_dzd: number;
+            /**
+             * Format: double
+             * @description Maximum cost ceiling in Algerian Dinar that the chat request could reach.
+             */
+            max_cost_dzd: number;
+            /** @description Maximum output tokens covered by `max_cost_dzd`, total across all `n` choices. */
+            max_output_tokens: number;
+        };
+        ChatCompletionTokenCountResponse: {
+            /** @enum {string} */
+            object: "chat.completion.token_count";
+            /** @description Canonical public model identifier (as listed by `GET /v1/models`). */
+            model: string;
+            /** @description Estimated number of input tokens for the request body. */
+            input_tokens: number;
+            /**
+             * @description Always `true`, indicating that `input_tokens` is an estimate and the model's own tokenizer can differ.
+             * @enum {boolean}
+             */
+            input_tokens_estimated: true;
+            /** @description Present only when the messages include media parts whose exact token count cannot be computed before calling the model. */
+            media_not_tokenized?: ("image" | "file" | "audio" | "video")[];
+            estimate: components["schemas"]["ChatCompletionCostEstimate"];
+            /** @description Present only when the request produces informational notices describing what the chat request would do with this body. */
+            notices?: components["schemas"]["ChatCompletionNotice"][];
         };
         TokenUsage: {
             /** @description Tokens in the prompt. */
@@ -654,6 +793,8 @@ export interface components {
                     content?: string | null;
                     /** @description Reasoning trace added by this chunk, on models that produce one. Reasoning that a model writes inside `content` between <think> or <thinking> tags is moved here. */
                     reasoning_content?: string | null;
+                    /** @description Refusal text added by this chunk, when the model declines a request. */
+                    refusal?: string | null;
                     /** @description Parts of tool calls, joined by `index` across chunks. */
                     tool_calls?: {
                         index: number;
@@ -682,11 +823,11 @@ export interface components {
             service_tier?: string | null;
             /** @description Opaque value present on some streams, the same on every chunk of a stream. It does not identify a configuration; do not compare it between streams. */
             system_fingerprint?: string;
-            /** @description Present only when returned by the API. */
-            _devup?: components["schemas"]["DevUpBilling"];
+            /** @description Present on the last chunk of a billed stream only, the one with an empty `choices` array and `usage`, sent once, before `data: [DONE]` when the stream ends with it. `cost_dzd` and `balance_dzd` are null when the cost is not known yet when the stream ends. `warnings` lists the messages of the notices whose codes are in the `X-DEVUP-Warnings` header, when there are any. A stream without a `usage` chunk carries no `_devup`. */
+            _devup?: components["schemas"]["DevUpStreamBilling"];
         };
         /**
-         * @description The event a chat completion stream sends when an error occurs after the stream has started (the HTTP 200 is already sent): one `data:` line with the same `error` object as an HTTP error response, followed by `data: [DONE]`. No other event follows. An error before the first event is answered with its HTTP status instead of a stream. The codes you can act on are listed at https://docs.devupai.com/docs/errors. In the example, the model did not complete the request (`DEVUP_COMPUTE_ERROR`).
+         * @description The event a chat completion stream sends when an error occurs after the stream has started (the HTTP 200 is already sent, including when a stream starts before the first event while a model is thinking): one `data:` line with the same `error` object as an HTTP error response, followed by `data: [DONE]`. No other event follows. An error before the stream starts is answered with its HTTP status instead of a stream. The codes you can act on are listed at https://docs.devupai.com/docs/errors. In the example, the model did not complete the request (`DEVUP_COMPUTE_ERROR`).
          * @example {
          *       "error": {
          *         "message": "The model could not complete this request.",
@@ -774,6 +915,8 @@ export interface components {
             include?: string[];
             /** @description A stable identifier for your end user, as in the OpenAI Responses API; send a hash rather than personal data. Applied when the model supports it; otherwise the response is generated without it. */
             safety_identifier?: string;
+            /** @description A key that groups requests sharing the same prompt prefix, so they can read the same cached prefix. Returned in the response as sent. Prompt cache retention (`prompt_cache_options`, `prompt_cache_retention`) is available on Chat Completions only: on this endpoint those keys return HTTP 400 `unsupported_parameter`. */
+            prompt_cache_key?: string;
             /** @description The number of most likely tokens to return at each output position, with their log probabilities, as in the OpenAI Responses API. Applied when the model supports it; otherwise the response is generated without it. */
             top_logprobs?: number;
             /** @description The maximum number of tool calls in one response, as in the OpenAI Responses API. Applied when the model supports it; otherwise the response is generated without it. */
@@ -880,6 +1023,8 @@ export interface components {
             text?: string;
             /** @description The full function call arguments, on `response.function_call_arguments.done`. */
             arguments?: string;
+            /** @description Present on `response.completed` and `response.incomplete` of a billed stream only, at the top level of the event next to `response` (not inside it). `cost_dzd` and `balance_dzd` are null when the cost is not known yet when the stream ends. `response.failed` carries no `_devup`. */
+            _devup?: components["schemas"]["DevUpStreamBilling"];
         } & {
             [key: string]: unknown;
         };
@@ -926,7 +1071,7 @@ export interface components {
              */
             encoding_format?: "float" | "base64";
         };
-        /** @description `_devup` carries the billing metadata of the request. It can be absent from a response; the request ID is always in the `x-request-id` response header. */
+        /** @description `_devup` carries the billing metadata of the request. It always carries the request ID, which is also in the `x-request-id` response header. */
         EmbeddingResponse: {
             /** @enum {string} */
             object: "list";
@@ -1284,6 +1429,24 @@ export interface components {
             })[];
             _devup: components["schemas"]["DevUpBilling"];
         };
+        ReferenceAudioUploadRequest: {
+            /**
+             * Format: binary
+             * @description Reference audio clip (MP3, WAV, or M4A, up to 10 MB).
+             */
+            file: string;
+        };
+        ReferenceAudioUploadResponse: {
+            /**
+             * Format: uri
+             * @description Stable HTTPS URL for use in `referenceAudioUrl` on `POST /v1/audio/speech` by this account.
+             */
+            url: string;
+            /** @description Stored reference audio filename. */
+            filename: string;
+            /** @description Uploaded audio file size in bytes. */
+            size: number;
+        };
         /** @description Models offer different options. Each model lists its options, and the values it accepts, on its model page. The rules below apply to models that list options; a model that lists none generates the video from `prompt` and, where it offers several, `resolution`. An option left out takes the model's default value. On models that list options, an option the model does not list returns HTTP 400 `unsupported_parameter` (`unsupported_content` for `image` and `last_frame_image`); `seed`, `negative_prompt`, `num_frames` and parameters this schema does not define are answered without them, with the notice `parameter_not_supported`. A value or combination the model does not accept returns HTTP 400 `invalid_value`, and the message names what the model accepts. When a parameter and one of its aliases are both sent, the parameter applies, with the notice `parameter_superseded`; two aliases with different values return HTTP 400 `invalid_value`. The request body can be at most 10,485,760 bytes (10 MiB), images, reference files and data URIs included; a larger body returns HTTP 413 `payload_too_large` and is not charged. For large files, send a URL. On models that list them, `reference_images`, `reference_videos` and `reference_audios` guide the video; references are numbered per kind in the order you send them, starting at 1, so a prompt can say image 1 or video 2 on models that read it that way. On a model that lists references or voice options, a kind of reference it does not list returns HTTP 400 `unsupported_content`, and a voice option it does not list returns HTTP 400 `unsupported_parameter`; on other models that list options, these parameters are answered without them, with the notice `parameter_not_supported`. On models that speak your text, such as avatar models, `prompt` is the script the avatar speaks. */
         VideoGenerationRequest: {
             /** @description Video generation model identifier. */
@@ -1628,6 +1791,7 @@ export interface components {
                 /** @description The reasoning levels you can send to this model with `parameter`, from least to most reasoning. `none`, when listed, turns reasoning off. How much each level changes the reasoning depends on the model. Some models list a single value, which turns reasoning on. For `reasoning_effort`, the values come from `none`, `minimal`, `low`, `medium`, `high`, `xhigh` and `max`, in that order. */
                 values?: (string | number | boolean)[];
             };
+            video_params?: components["schemas"]["VideoParams"];
             image_params?: components["schemas"]["ImageParams"];
         };
         /** @description The image options of a model, as its model page lists them: the endpoints it is served on, the options it takes with the values it accepts, the input images an edit takes, and how it takes a prompt. Present on models that list image options; absent otherwise. Field names and values are the ones a request sends, unchanged. The model list is cached for up to 5 minutes, so a change to a model's options can take that long to appear here. */
@@ -1765,6 +1929,106 @@ export interface components {
              * @enum {string}
              */
             mask_format?: "alpha" | "black_and_white";
+        };
+        /** @description The video options of a model, as its model page lists them: its output resolutions with their rates, the options it takes with the values it accepts, the frame images and reference media it takes, and its prompt length limit. Present on models that list video options or resolutions; absent otherwise. Each key is present only when it applies to the model. Field names and values are the ones a request to `POST /v1/video/generations` sends, unchanged. A request costs the rate of its resolution (or `pricing.input` when the model lists no resolutions), times the `price_multiplier` of each option's value (the value the request sends, or the option's `default` when the request leaves the option out), times the seconds of the generated video when `pricing.unit` is `Second`. The model list is cached for up to 5 minutes, so a change to a model's options can take that long to appear here. */
+        VideoParams: {
+            /** @description The output resolutions the model offers, each with its rate. */
+            resolutions?: components["schemas"]["VideoParamsResolution"][];
+            /** @description The request options the model takes. The frame images and the reference media are listed under `inputs`. */
+            options?: components["schemas"]["VideoParamsOption"][];
+            inputs?: components["schemas"]["VideoParamsInputs"];
+            /** @description Options a request cannot choose together with some inputs: `field` is not available when the request sends any of the inputs in `with`. A request that sends one of those inputs and chooses a value of `field` other than its default returns HTTP 400 `invalid_value` before anything is charged. */
+            unavailable_with?: {
+                /** @description The option's request field name. */
+                field: string;
+                /** @description Request field names of options or inputs, for example `image` or `reference_images`. */
+                with: string[];
+            }[];
+            /** @description The longest prompt the model takes, in characters (Unicode code points: an emoji counts as one). Absent: the model states no limit of its own. */
+            prompt_max_length?: number;
+        };
+        /** @description One output resolution of the model. */
+        VideoParamsResolution: {
+            /** @description The value to send as `resolution`, for example `720p`. */
+            key: string;
+            /** @description `true`: the resolution used when the request names none. */
+            default: boolean;
+            /** @description The rate of this resolution, in `pricing.currency` per `pricing.unit`, before any `price_multiplier`. */
+            price?: number;
+            /** @description The aspect ratios this resolution offers, its default first. Listed only when the resolution states them. */
+            aspect_ratios?: string[];
+        };
+        /** @description One request option of a video model. Each key is present only when it applies to the option. */
+        VideoParamsOption: {
+            /** @description The request field name. Current values: `duration`, `aspect_ratio`, `generate_audio`, `fps`, `camera_motion`, `seed`, `negative_prompt`, `voice`, `voice_language` and `voice_instructions`. New values can be added. */
+            field: string;
+            /** @description The accepted values, case kept. */
+            values?: (string | number | boolean)[];
+            /** @description The accepted numbers: from `min` to `max`, in steps of `step` when listed. */
+            range?: {
+                min: number;
+                max: number;
+                step?: number;
+            };
+            /** @description The value used when the request leaves the option out. */
+            default?: string | number | boolean;
+            /** @description The longest text the option takes, in characters. */
+            max_length?: number;
+            /** @description The factor a value applies to the rate, keyed by the value as text (for example `{"10": 1.5}` on `duration`, or `{"true": 1.25}` on `generate_audio`). It applies to the value the request sends, or to the option's `default` when the request leaves the option out. A value not listed keeps the rate unchanged. */
+            price_multiplier?: {
+                [key: string]: number;
+            };
+        };
+        /** @description The frame images and the reference media the model takes besides the prompt. Each key is present only when the model takes that input. */
+        VideoParamsInputs: {
+            /** @description The model takes a first frame image (`image`). `required: true`: every request must send one. */
+            image?: {
+                /** @enum {boolean} */
+                required?: true;
+            };
+            /** @description The model takes a last frame image (`last_frame_image`). `required: true`: every request must send one. */
+            last_frame_image?: {
+                /** @enum {boolean} */
+                required?: true;
+            };
+            /** @description The reference media the model takes: `reference_images`, `reference_videos` and `reference_audios`, with their limits. */
+            references?: {
+                /** @description The reference kinds the model takes, each with its limits. */
+                kinds: {
+                    image?: components["schemas"]["VideoParamsReferenceKind"];
+                    video?: components["schemas"]["VideoParamsReferenceKind"];
+                    audio?: components["schemas"]["VideoParamsReferenceKind"];
+                };
+                /** @description Combined limits over several kinds: the request sends at least `min` and at most `max` items of the listed kinds together. */
+                groups?: {
+                    kinds: ("image" | "video" | "audio")[];
+                    min?: number;
+                    max?: number;
+                }[];
+                /**
+                 * @description `true`: every request must send at least one reference.
+                 * @enum {boolean}
+                 */
+                required?: true;
+            };
+        };
+        /** @description The limits of one reference kind. */
+        VideoParamsReferenceKind: {
+            /** @description The most items of this kind. */
+            max: number;
+            /** @description The largest file of this kind, in bytes. */
+            max_bytes: number;
+            /** @description The accepted media types, for example `video/mp4`. */
+            accepts: string[];
+            /** @description The shortest video or audio of this kind, in seconds. */
+            min_seconds?: number;
+            /** @description The longest video or audio of this kind, in seconds. */
+            max_seconds?: number;
+            /**
+             * @description `true`: an item of this kind can carry a voice reference.
+             * @enum {boolean}
+             */
+            voice?: true;
         };
         ModelPricing: {
             /** @description Pricing unit (e.g. 1M Tokens, Image, Second, Dynamic Image). */
@@ -2163,6 +2427,8 @@ export interface components {
          * @description The request did not complete. It may already have been processed and billed: check its outcome before sending it again, or contact support with the request ID.
          *
          *     In the example, the code is `server_error`, with the message of `POST /v1/images/generations` when the model returned no image data. The codes with this status are listed at https://docs.devupai.com/docs/errors.
+         *
+         *     The code `server_configuration_error` has the message "This request cannot be processed. Contact support with the request ID." The request could not be started, and the model did not run. Nothing is charged. See https://docs.devupai.com/docs/errors#error-server_configuration_error.
          */
         InternalError: {
             headers: {
@@ -2256,8 +2522,20 @@ export interface components {
         XRequestId: string;
         /** @description Your own correlation ID, echoed back unchanged. Send it as the `x-client-request-id` request header, or as `x-request-id` when `x-client-request-id` is absent. Present only when the value you sent is 1–64 characters of letters, digits, `.`, `_`, `:` or `-`; any other value is not echoed. It never replaces `x-request-id`. */
         XClientRequestId: string;
-        /** @description Informational notices about how the request was handled. Comma-separated; present only when there is at least one notice, on streamed and non-streamed responses alike. Readable from browsers (listed in `Access-Control-Expose-Headers`). */
+        /** @description Informational notices about how the request was handled (including `json_repaired`, `structured_output_not_matched`, `tool_call_arguments_invalid`, and `schema_validation_skipped`). Comma-separated; present only when there is at least one notice, on streamed and non-streamed responses alike. End-of-stream validation notices appear in `_devup.warnings` on the terminal stream chunk. Readable from browsers (listed in `Access-Control-Expose-Headers`). */
         XDevupWarnings: string;
+        /** @description Maximum requests allowed for your account in the current rate-limit window. Readable from browsers (listed in `Access-Control-Expose-Headers`). */
+        XRateLimitLimit: number;
+        /** @description Remaining requests for your account in the current rate-limit window. Readable from browsers (listed in `Access-Control-Expose-Headers`). */
+        XRateLimitRemaining: number;
+        /** @description Unix timestamp in milliseconds when the current request rate-limit window resets. Readable from browsers (listed in `Access-Control-Expose-Headers`). */
+        XRateLimitReset: number;
+        /** @description Maximum tokens per minute allowed for your account. Present only when the account has a tokens-per-minute limit. Readable from browsers (listed in `Access-Control-Expose-Headers`). */
+        XRateLimitLimitTokens: number;
+        /** @description Remaining tokens for your account in the current tokens-per-minute window at request admission. Present only when the account has a tokens-per-minute limit. Readable from browsers (listed in `Access-Control-Expose-Headers`). */
+        XRateLimitRemainingTokens: number;
+        /** @description Unix timestamp in milliseconds when the current tokens-per-minute window resets. Present only when the account has a tokens-per-minute limit. Readable from browsers (listed in `Access-Control-Expose-Headers`). */
+        XRateLimitResetTokens: number;
     };
     pathItems: never;
 }
@@ -2295,6 +2573,12 @@ export interface operations {
                     "x-request-id": components["headers"]["XRequestId"];
                     "x-client-request-id": components["headers"]["XClientRequestId"];
                     "X-DEVUP-Warnings": components["headers"]["XDevupWarnings"];
+                    "X-RateLimit-Limit": components["headers"]["XRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["XRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["XRateLimitReset"];
+                    "X-RateLimit-Limit-Tokens": components["headers"]["XRateLimitLimitTokens"];
+                    "X-RateLimit-Remaining-Tokens": components["headers"]["XRateLimitRemainingTokens"];
+                    "X-RateLimit-Reset-Tokens": components["headers"]["XRateLimitResetTokens"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -2371,6 +2655,86 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
+    countChatCompletionTokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "model": "deepseek-ai/DeepSeek-V4-Pro",
+                 *       "messages": [
+                 *         {
+                 *           "role": "user",
+                 *           "content": "Hello from Algeria!"
+                 *         }
+                 *       ],
+                 *       "max_tokens": 256
+                 *     }
+                 */
+                "application/json": components["schemas"]["ChatCompletionRequest"];
+            };
+        };
+        responses: {
+            /** @description Token count and cost estimate in Algerian Dinar (DZD). */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["XRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-DEVUP-Warnings": components["headers"]["XDevupWarnings"];
+                    "X-RateLimit-Limit": components["headers"]["XRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["XRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["XRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatCompletionTokenCountResponse"];
+                };
+            };
+            /** @description Invalid request parameters, unsupported options, or wrong endpoint for this model. */
+            400: {
+                headers: {
+                    "x-request-id": components["headers"]["XRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            402: components["responses"]["InsufficientBalance"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The request body is larger than 10,485,760 bytes (10 MiB). Base64-encoded file data counts toward this limit. */
+            413: {
+                headers: {
+                    "x-request-id": components["headers"]["XRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "message": "The request body exceeds the limit of 10,485,760 bytes (10 MiB). Base64-encoded file data counts toward this limit.",
+                     *         "type": "devup_error",
+                     *         "code": "payload_too_large"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     createResponse: {
         parameters: {
             query?: never;
@@ -2441,7 +2805,7 @@ export interface operations {
                      *     data: {"type":"response.output_item.done","sequence_number":9,"output_index":0,"item":{"id":"msg_01j8k9m0n1p2q3r4s5t6u7v8wa","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"Golden dunes at dawn...","annotations":[]}]}}
                      *
                      *     event: response.completed
-                     *     data: {"type":"response.completed","sequence_number":10,"response":{"id":"resp_01j8k9m0n1p2q3r4s5t6u7v8w9","object":"response","created_at":1700000000,"model":"deepseek-ai/DeepSeek-V4-Pro","status":"completed","output":[{"id":"msg_01j8k9m0n1p2q3r4s5t6u7v8wa","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"Golden dunes at dawn...","annotations":[]}]}],"usage":{"input_tokens":14,"output_tokens":21,"total_tokens":35}}}
+                     *     data: {"type":"response.completed","sequence_number":10,"response":{"id":"resp_01j8k9m0n1p2q3r4s5t6u7v8w9","object":"response","created_at":1700000000,"model":"deepseek-ai/DeepSeek-V4-Pro","status":"completed","output":[{"id":"msg_01j8k9m0n1p2q3r4s5t6u7v8wa","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"Golden dunes at dawn...","annotations":[]}]}],"usage":{"input_tokens":14,"output_tokens":21,"total_tokens":35}},"_devup":{"cost_dzd":0.0123,"balance_dzd":987.65,"request_id":"req_9fd8ddec5b2149539860a86dccba58cf"}}
                      */
                     "text/event-stream": string;
                 };
@@ -2830,6 +3194,7 @@ export interface operations {
                 headers: {
                     "x-request-id": components["headers"]["XRequestId"];
                     "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-DEVUP-Warnings": components["headers"]["XDevupWarnings"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3339,11 +3704,12 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Transcription completed successfully. */
+            /** @description Transcription completed successfully. A `text`, `srt` or `vtt` answer is plain text: its notices are in the `X-DEVUP-Warnings` header only. */
             200: {
                 headers: {
                     "x-request-id": components["headers"]["XRequestId"];
                     "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-DEVUP-Warnings": components["headers"]["XDevupWarnings"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3390,6 +3756,93 @@ export interface operations {
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
             502: components["responses"]["RequestNotCompleted"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    uploadReferenceAudio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ReferenceAudioUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Reference audio uploaded successfully. */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["XRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "url": "https://api.devupai.com/v1/audio/references/ref_7b2d4e6f-1a2b-4c3d-8e9f-0a1b2c3d4e5f.mp3",
+                     *       "filename": "ref_7b2d4e6f-1a2b-4c3d-8e9f-0a1b2c3d4e5f.mp3",
+                     *       "size": 48210
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ReferenceAudioUploadResponse"];
+                };
+            };
+            /** @description Invalid multipart body, missing file field, or unsupported audio format. */
+            400: {
+                headers: {
+                    "x-request-id": components["headers"]["XRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Request body or audio file exceeds the 10 MB upload limit. */
+            413: {
+                headers: {
+                    "x-request-id": components["headers"]["XRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "message": "The audio file exceeds the limit of 10 MB.",
+                     *         "type": "devup_error",
+                     *         "code": "payload_too_large"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+            /** @description The audio file could not be stored. Retry the request. */
+            500: {
+                headers: {
+                    "x-request-id": components["headers"]["XRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "message": "The audio file could not be uploaded. Retry the request.",
+                     *         "type": "devup_error",
+                     *         "code": "storage_error"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             503: components["responses"]["ServiceUnavailable"];
         };
     };
@@ -3656,6 +4109,7 @@ export interface operations {
                 headers: {
                     "x-request-id": components["headers"]["XRequestId"];
                     "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-DEVUP-Warnings": components["headers"]["XDevupWarnings"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3670,6 +4124,8 @@ export interface operations {
                             status: "pending_settlement";
                             /** @description Equal to the `x-request-id` response header. */
                             request_id?: string;
+                            /** @description The messages of the notices listed in the `X-DEVUP-Warnings` header. Present only when a notice applies. */
+                            warnings?: string[];
                         };
                     } & {
                         [key: string]: unknown;
@@ -3689,6 +4145,26 @@ export interface operations {
             500: components["responses"]["InternalError"];
             502: components["responses"]["RequestNotCompleted"];
             503: components["responses"]["ServiceUnavailable"];
+            /** @description A text generation request without a webhook has not finished within 240 seconds. Nothing is billed. The code is `DEVUP_COMPUTE_ERROR`. See https://docs.devupai.com/docs/errors#error-DEVUP_COMPUTE_ERROR. */
+            504: {
+                headers: {
+                    "x-request-id": components["headers"]["XRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "message": "The model did not finish in time. Lower max_new_tokens, or use a webhook for long jobs.",
+                     *         "type": "devup_error",
+                     *         "code": "DEVUP_COMPUTE_ERROR"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     getUserBalance: {

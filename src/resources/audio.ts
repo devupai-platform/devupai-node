@@ -1,6 +1,13 @@
-import { BILLED_POST_RETRY, type APIClient, type RequestOptions } from "../core/client";
+import {
+    BILLED_POST_RETRY,
+    NON_IDEMPOTENT_POST_RETRY,
+    type APIClient,
+    type RequestOptions,
+} from "../core/client";
 import type { APIPromise } from "../core/api-promise";
 import type {
+    ReferenceAudioUploadParams,
+    ReferenceAudioUploadResponse,
     SpeechCreateParams,
     SpeechResponse,
     TranscriptionCreateParams,
@@ -118,5 +125,34 @@ export class Audio extends APIResource {
         super(client);
         this.speech = new Speech(client);
         this.transcriptions = new Transcriptions(client);
+    }
+
+    /**
+     * Uploads a reference audio clip (MP3, WAV, or M4A) for use with voice-cloning speech
+     * models (`POST /audio/upload-reference`).
+     *
+     * This endpoint is not billed, and uses the non-idempotent POST retry policy (only 429,
+     * 503, and connections that were never opened) so retries never create duplicate clips.
+     */
+    uploadReference(
+        params: ReferenceAudioUploadParams & RequestOptions,
+        options?: RequestOptions,
+    ): APIPromise<ReferenceAudioUploadResponse> {
+        const { body, options: requestOptions } = prepareRequest(params, options);
+        const form = new FormData();
+        const blob = toBlob(body.file);
+        if (typeof body.filename === "string" && body.filename.length > 0) {
+            form.append("file", blob, body.filename);
+        } else {
+            form.append("file", blob);
+        }
+        return this._client.json<ReferenceAudioUploadResponse>({
+            method: "POST",
+            path: "/audio/upload-reference",
+            body: form,
+            auth: true,
+            options: requestOptions,
+            retry: NON_IDEMPOTENT_POST_RETRY,
+        });
     }
 }

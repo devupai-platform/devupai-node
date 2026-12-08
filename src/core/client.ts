@@ -4,6 +4,7 @@ import {
     APITimeoutError,
     DevupAPIError,
     makeAPIError,
+    parseRateLimit,
     parseWarnings,
     type APIErrorData,
 } from "./errors";
@@ -154,6 +155,16 @@ export const DEFAULT_RETRY: RetryPolicy = {
  * the request was processed and charged, so it is not retried.
  */
 export const BILLED_POST_RETRY: RetryPolicy = {
+    statuses: new Set([429, 503]),
+    connectionErrors: "not_sent",
+};
+
+/**
+ * The retries of a non-billed `POST` with server-side side effects (such as uploading a
+ * reference audio clip): only 429, 503, and a connection that was never opened, so retries
+ * never duplicate stored resources.
+ */
+export const NON_IDEMPOTENT_POST_RETRY: RetryPolicy = {
     statuses: new Set([429, 503]),
     connectionErrors: "not_sent",
 };
@@ -503,6 +514,7 @@ export class APIClient {
                         requestId: response.headers.get("x-request-id"),
                         clientRequestId: response.headers.get("x-client-request-id"),
                         warnings: parseWarnings(response.headers),
+                        rateLimit: parseRateLimit(response.headers),
                     };
                 }
 
@@ -540,6 +552,7 @@ export class APIClient {
                     requestId: response.headers.get("x-request-id"),
                     clientRequestId: response.headers.get("x-client-request-id"),
                     warnings: parseWarnings(response.headers),
+                    rateLimit: parseRateLimit(response.headers),
                 };
             }
         } finally {

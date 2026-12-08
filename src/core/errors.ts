@@ -1,8 +1,64 @@
+import type {
+    ChatCompletion,
+    ChatCompletionMessageParam,
+    DevUpBilling,
+    TokenUsage,
+} from "../types";
+
 /** Fields of the `error` object in an API error response. */
 export interface APIErrorData {
     type?: string;
     code?: string;
     param?: string | null;
+}
+
+/** Parsed `X-RateLimit-*` response headers for request and token rate limits. */
+export interface RateLimitInfo {
+    /** Request limit per window (`X-RateLimit-Limit`), or `null` when absent. */
+    limit: number | null;
+    /** Remaining requests in the current window (`X-RateLimit-Remaining`), or `null` when absent. */
+    remaining: number | null;
+    /** Window reset timestamp (`X-RateLimit-Reset`), or `null` when absent. */
+    reset: number | null;
+    /** Token limit per window (`X-RateLimit-Limit-Tokens`), or `null` when absent. */
+    limitTokens: number | null;
+    /** Remaining tokens in the current window (`X-RateLimit-Remaining-Tokens`), or `null` when absent. */
+    remainingTokens: number | null;
+    /** Token window reset timestamp (`X-RateLimit-Reset-Tokens`), or `null` when absent. */
+    resetTokens: number | null;
+}
+
+function parseHeaderNumber(headers: Headers, name: string): number | null {
+    const raw = headers.get(name);
+    if (raw === null) return null;
+    const trimmed = raw.trim();
+    if (trimmed === "" || !/^\d+(\.\d+)?$/.test(trimmed)) return null;
+    const value = Number(trimmed);
+    return Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+/**
+ * Parses `X-RateLimit-*` response headers into a {@link RateLimitInfo} object.
+ * Returns `null` when none of the rate-limit headers are present with valid numbers.
+ */
+export function parseRateLimit(headers: Headers): RateLimitInfo | null {
+    const limit = parseHeaderNumber(headers, "x-ratelimit-limit");
+    const remaining = parseHeaderNumber(headers, "x-ratelimit-remaining");
+    const reset = parseHeaderNumber(headers, "x-ratelimit-reset");
+    const limitTokens = parseHeaderNumber(headers, "x-ratelimit-limit-tokens");
+    const remainingTokens = parseHeaderNumber(headers, "x-ratelimit-remaining-tokens");
+    const resetTokens = parseHeaderNumber(headers, "x-ratelimit-reset-tokens");
+    if (
+        limit === null &&
+        remaining === null &&
+        reset === null &&
+        limitTokens === null &&
+        remainingTokens === null &&
+        resetTokens === null
+    ) {
+        return null;
+    }
+    return { limit, remaining, reset, limitTokens, remainingTokens, resetTokens };
 }
 
 function toOptionalString(value: unknown): string | undefined {
@@ -82,6 +138,8 @@ export class DevupAPIError extends Error {
     readonly retryAfterMs: number | null;
     /** Informational notices from the `X-DEVUP-Warnings` response header. */
     readonly warnings: string[];
+    /** Parsed `X-RateLimit-*` headers from the response, or `null` when absent. */
+    readonly rateLimit: RateLimitInfo | null;
     /** Response headers, with lower-cased names. */
     readonly headers: Record<string, string>;
     /** Underlying error, when there is one. */
@@ -107,6 +165,7 @@ export class DevupAPIError extends Error {
         this.retryAfter = this.headers["retry-after"] || null;
         this.retryAfterMs = headers ? parseRetryAfterMs(headers) : null;
         this.warnings = headers ? parseWarnings(headers) : [];
+        this.rateLimit = headers ? parseRateLimit(headers) : null;
         Object.setPrototypeOf(this, new.target.prototype);
     }
 }
@@ -249,4 +308,105 @@ export function makeAPIError(
     if (status === 429) return new RateLimitError(status, message, errorData, headers);
     if (status >= 500) return new InternalServerError(status, message, errorData, headers);
     return new DevupAPIError(status, message, errorData, headers);
+}
+
+/**
+ * Thrown by `chat.completions.parse()` and schema-backed `chat.completions.stream()`
+ * when the model stops with `finish_reason: "length"` before completing the JSON output.
+ */
+export class LengthFinishReasonError extends Error {
+    /** The raw chat completion returned by the API. */
+    readonly completion: ChatCompletion;
+    /** Value of the `x-request-id` response header, when available. */
+    readonly requestId: string | null;
+    /** Informational notices from the `X-DEVUP-Warnings` response header. */
+    readonly warnings: string[];
+
+    constructor(
+        completion: ChatCompletion,
+        options?: { message?: string; requestId?: string | null; warnings?: string[] },
+    ) {
+        super(options?.message ?? 'Could not parse response content because the length limit was reached (finish_reason: "length").');
+        this.name = "LengthFinishReasonError";
+        this.completion = completion;
+        this.requestId = options?.requestId ?? completion._devup?.request_id ?? null;
+        this.warnings = options?.warnings ?? [];
+        Object.setPrototypeOf(this, new.target.prototype);
+    }
+}
+
+/**
+ * Thrown by `chat.completions.parse()` and schema-backed `chat.completions.stream()`
+ * when local JSON parsing or schema validation fails on an HTTP 200 completion.
+ */
+export class StructuredOutputParseError extends Error {
+    /** Raw `message.content` text that failed parsing or validation, or `null` when absent. */
+    readonly rawContent: string | null;
+    /** Value of the `x-request-id` response header, when available. */
+    readonly requestId: string | null;
+    /** Notice codes from the `X-DEVUP-Warnings` response header. */
+    readonly warnings: string[];
+    /** Notice messages from `_devup.warnings` on the completion. */
+    readonly notices: string[];
+    /** The raw chat completion returned by the API. */
+    readonly completion: ChatCompletion;
+    /** Underlying parse or validation error, when present. */
+    override readonly cause: unknown;
+
+    constructor(
+        message: string,
+        options: {
+            rawContent: string | null;
+            completion: ChatCompletion;
+            requestId?: string | null;
+            warnings?: string[];
+            notices?: string[];
+            cause?: unknown;
+        },
+    ) {
+        super(message, options.cause !== undefined ? { cause: options.cause } : undefined);
+        this.name = "StructuredOutputParseError";
+        this.rawContent = options.rawContent;
+        this.completion = options.completion;
+        this.requestId = options.requestId ?? options.completion._devup?.request_id ?? null;
+        this.warnings = options.warnings ?? [];
+        this.notices = options.notices ?? options.completion._devup?.warnings ?? [];
+        this.cause = options.cause;
+        Object.setPrototypeOf(this, new.target.prototype);
+    }
+}
+
+/**
+ * Thrown by `chat.completions.runTools()` when the tool loop reaches `maxIterations`
+ * and the assistant's latest message still requests tool calls.
+ */
+export class MaxToolIterationsError extends Error {
+    /** The configured iteration limit that was reached. */
+    readonly maxIterations: number;
+    /** Conversation messages accumulated up to the iteration limit. */
+    readonly messages: ChatCompletionMessageParam[];
+    /** Every completion returned before the limit was reached. */
+    readonly completions: ChatCompletion[];
+    /** Aggregated token usage across all completed turns. */
+    readonly usage: TokenUsage;
+    /** Per-turn `_devup` billing records in call order. */
+    readonly devups: DevUpBilling[];
+
+    constructor(options: {
+        maxIterations: number;
+        messages: ChatCompletionMessageParam[];
+        completions: ChatCompletion[];
+        usage: TokenUsage;
+        devups: DevUpBilling[];
+        message?: string;
+    }) {
+        super(options.message ?? `Tool execution reached maxIterations (${options.maxIterations}) with pending tool calls.`);
+        this.name = "MaxToolIterationsError";
+        this.maxIterations = options.maxIterations;
+        this.messages = options.messages;
+        this.completions = options.completions;
+        this.usage = options.usage;
+        this.devups = options.devups;
+        Object.setPrototypeOf(this, new.target.prototype);
+    }
 }

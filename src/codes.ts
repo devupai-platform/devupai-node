@@ -1,0 +1,124 @@
+/**
+ * Customer-facing notice and error code constants of the DEVUP AI API.
+ *
+ * Both {@link NoticeCode} and {@link ErrorCode} are open string unions: they offer
+ * autocomplete for every documented code without rejecting new codes added by the API.
+ */
+
+/** Documented notice codes returned in the `X-DEVUP-Warnings` response header. */
+export const NOTICE_CODES = [
+    "parameter_not_supported",
+    "parameter_superseded",
+    "responses_parameter_not_supported",
+    "reasoning_applied_as_effort",
+    "reasoning_superseded",
+    "reasoning_disable_not_applied",
+    "tool_choice_not_enforced",
+    "reasoning_not_available",
+    "json_fence_removed",
+    "structured_output_via_tool",
+    "structured_output_not_matched",
+    "json_repaired",
+    "tool_call_arguments_invalid",
+    "schema_validation_skipped",
+    "continue_turn_added",
+    "developer_role_mapped",
+    "max_tokens_capped_by_balance",
+    "max_tokens_capped_by_budget",
+    "auto_value_applied",
+    "default_size_billed",
+    "condition_value_applied",
+    "max_new_tokens_default_applied",
+] as const;
+
+/** A known notice code from {@link NOTICE_CODES}. */
+export type KnownNoticeCode = (typeof NOTICE_CODES)[number];
+
+/** Open union of known notice codes and any future code returned by the API. */
+export type NoticeCode = KnownNoticeCode | (string & {});
+
+/** Documented public API error codes reachable with an API key. */
+export const ERROR_CODES = [
+    "invalid_request_body",
+    "missing_model",
+    "cache_retention_unsupported",
+    "use_responses_api",
+    "wrong_endpoint",
+    "unsupported_content",
+    "unsupported_parameter",
+    "context_length_exceeded",
+    "invalid_request_format",
+    "tools_not_supported",
+    "empty_message_content",
+    "conversation_must_end_with_user",
+    "feature_not_supported",
+    "structured_output_mismatch",
+    "tool_call_arguments_invalid",
+    "response_format_not_supported",
+    "invalid_request_error",
+    "scoped_budget_unbounded_request",
+    "invalid_api_key",
+    "missing_api_key",
+    "token_expired",
+    "token_revoked",
+    "insufficient_balance",
+    "budget_exhausted",
+    "account_suspended",
+    "model_not_allowed",
+    "model_not_found",
+    "request_outcome_pending",
+    "rate_limit_exceeded",
+    "model_at_capacity",
+    "concurrency_limit_exceeded",
+    "tpm_limit_exceeded",
+    "flex_capacity_unavailable",
+    "server_error",
+    "DEVUP_COMPUTE_ERROR",
+    "service_unavailable",
+    "model_unavailable",
+    "missing_tools",
+    "invalid_max_tokens",
+    "endpoint_not_found",
+    "avatar_not_found",
+    "scoped_token_not_allowed",
+    "payload_too_large",
+    "invalid_value",
+    "missing_required_parameter",
+    "permission_denied",
+    "content_policy_violation",
+    "insufficient_quota",
+    "invalid_webhook_url",
+    "invalid_model_type",
+    "invalid_query",
+    "invalid_documents",
+    "invalid_document_entry",
+    "invalid_top_n",
+    "invalid_n",
+    "invalid_size",
+    "invalid_dimensions",
+    "invalid_steps",
+    "invalid_response_format",
+    "missing_prompt",
+    "missing_input",
+    "voice_required",
+    "invalid_voice",
+    "reference_audio_required",
+    "invalid_reference_audio_url",
+    "reference_audio_not_found",
+    "invalid_reference_audio",
+    "invalid_content_type",
+    "model_pricing_missing",
+    "unsupported_pricing_unit",
+    "unauthorized",
+    "user_not_found",
+    "internal_error",
+    "voice_registration_failed",
+    "model_pricing_error",
+    "storage_error",
+] as const;
+
+/** A known public API error code from {@link ERROR_CODES}. */
+export type KnownErrorCode = (typeof ERROR_CODES)[number];
+
+/** Open union of known public API error codes and any future code returned by the API. */
+export type ErrorCode = KnownErrorCode | (string & {});

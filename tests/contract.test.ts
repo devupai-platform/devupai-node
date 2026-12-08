@@ -50,7 +50,9 @@ describe("OpenAPI Contract Tests (vendored openapi/devupai-v1.yaml)", () => {
 
         for (const name of [
             "DevUpBilling",
+            "DevUpStreamBilling",
             "ChatCompletionResponse",
+            "ChatCompletionTokenCountResponse",
             "ChatCompletionChunk",
             "ChatCompletionStreamError",
             "ResponsesResponse",
@@ -62,7 +64,9 @@ describe("OpenAPI Contract Tests (vendored openapi/devupai-v1.yaml)", () => {
             "SpeechResponse",
             "TranscriptionResponse",
             "TranscriptionVerboseResponse",
+            "ReferenceAudioUploadResponse",
             "VideoGenerationResponse",
+            "VideoParams",
             "ModelListResponse",
             "ModelObject",
             "BalanceResponse",
@@ -76,6 +80,7 @@ describe("OpenAPI Contract Tests (vendored openapi/devupai-v1.yaml)", () => {
     it("documents every endpoint the SDK calls", () => {
         for (const p of [
             "/v1/chat/completions",
+            "/v1/chat/completions/count_tokens",
             "/v1/responses",
             "/v1/embeddings",
             "/v1/rerank",
@@ -84,6 +89,7 @@ describe("OpenAPI Contract Tests (vendored openapi/devupai-v1.yaml)", () => {
             "/v1/images/proxy",
             "/v1/audio/speech",
             "/v1/audio/transcriptions",
+            "/v1/audio/upload-reference",
             "/v1/video/generations",
             "/v1/models",
             "/v1/models/{model}",
@@ -119,8 +125,25 @@ describe("OpenAPI Contract Tests (vendored openapi/devupai-v1.yaml)", () => {
         };
 
         it("validates DevUpBilling (cost shape and notice shape)", () => {
-            expectValid("DevUpBilling", { cost_dzd: 1.5, balance_dzd: 500.0, request_id: REQ_ID });
+            expectValid("DevUpBilling", { cost_dzd: 1.5, balance_dzd: 500.0, request_id: REQ_ID, latency_ms: 120 });
             expectValid("DevUpBilling", { request_id: REQ_ID, warnings: ["fixture_notice"] });
+            expectValid("DevUpStreamBilling", { cost_dzd: null, balance_dzd: null, request_id: REQ_ID, latency_ms: 420, ttft_ms: 95 });
+        });
+
+        it("validates ChatCompletionTokenCountResponse and ReferenceAudioUploadResponse", () => {
+            expectValid("ChatCompletionTokenCountResponse", {
+                object: "chat.completion.token_count",
+                model: MODEL_A,
+                input_tokens: 42,
+                input_tokens_estimated: true,
+                estimate: { input_cost_dzd: 0.001, max_cost_dzd: 0.02, max_output_tokens: 256 },
+                notices: [{ code: "developer_role_mapped", message: "Mapped role." }],
+            });
+            expectValid("ReferenceAudioUploadResponse", {
+                url: "https://api.devupai.com/v1/audio/references/ref_00000000-0000-4000-8000-000000000001.wav",
+                filename: "ref_00000000-0000-4000-8000-000000000001.wav",
+                size: 44,
+            });
         });
 
         it("validates ChatCompletionResponse (with and without _devup)", () => {
