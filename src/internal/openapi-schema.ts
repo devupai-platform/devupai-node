@@ -2608,7 +2608,7 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["ChatCompletionResponse"];
-                    "text/event-stream": components["schemas"]["ChatCompletionChunk"] | components["schemas"]["ChatCompletionStreamError"];
+                    "text/event-stream": unknown;
                 };
             };
             /** @description Invalid request body or parameters. */
@@ -2807,7 +2807,7 @@ export interface operations {
                      *     event: response.completed
                      *     data: {"type":"response.completed","sequence_number":10,"response":{"id":"resp_01j8k9m0n1p2q3r4s5t6u7v8w9","object":"response","created_at":1700000000,"model":"deepseek-ai/DeepSeek-V4-Pro","status":"completed","output":[{"id":"msg_01j8k9m0n1p2q3r4s5t6u7v8wa","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"Golden dunes at dawn...","annotations":[]}]}],"usage":{"input_tokens":14,"output_tokens":21,"total_tokens":35}},"_devup":{"cost_dzd":0.0123,"balance_dzd":987.65,"request_id":"req_9fd8ddec5b2149539860a86dccba58cf"}}
                      */
-                    "text/event-stream": string;
+                    "text/event-stream": unknown;
                 };
             };
             /** @description Invalid request body or unsupported parameters. */
@@ -2890,7 +2890,7 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["MessagesResponse"];
-                    "text/event-stream": components["schemas"]["MessagesStreamEvent"] | components["schemas"]["MessagesErrorResponse"];
+                    "text/event-stream": unknown;
                 };
             };
             /** @description Invalid request body or parameters (`invalid_request_error`): for example a body that is not valid JSON, a missing `model` or `messages`, a `max_tokens` above the model's `max_output_tokens`, or a feature the model does not support. */
