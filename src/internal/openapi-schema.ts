@@ -2608,6 +2608,19 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["ChatCompletionResponse"];
+                    /**
+                     * @example data: {"id":"chatcmpl-79037612-d7c2-43e0-8494-c560f97c61ea","object":"chat.completion.chunk","created":1700000000,"model":"deepseek-ai/DeepSeek-V4-Pro","choices":[{"index":0,"delta":{"role":"assistant"},"finish_reason":null}]}
+                     *
+                     *     data: {"id":"chatcmpl-79037612-d7c2-43e0-8494-c560f97c61ea","object":"chat.completion.chunk","created":1700000000,"model":"deepseek-ai/DeepSeek-V4-Pro","choices":[{"index":0,"delta":{"content":"Hello! "},"finish_reason":null}]}
+                     *
+                     *     data: {"id":"chatcmpl-79037612-d7c2-43e0-8494-c560f97c61ea","object":"chat.completion.chunk","created":1700000000,"model":"deepseek-ai/DeepSeek-V4-Pro","choices":[{"index":0,"delta":{"content":"How can I help you today?"},"finish_reason":null}]}
+                     *
+                     *     data: {"id":"chatcmpl-79037612-d7c2-43e0-8494-c560f97c61ea","object":"chat.completion.chunk","created":1700000000,"model":"deepseek-ai/DeepSeek-V4-Pro","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
+                     *
+                     *     data: {"id":"chatcmpl-79037612-d7c2-43e0-8494-c560f97c61ea","object":"chat.completion.chunk","created":1700000000,"model":"deepseek-ai/DeepSeek-V4-Pro","choices":[],"usage":{"prompt_tokens":10,"completion_tokens":8,"total_tokens":18},"_devup":{"cost_dzd":0.0123,"balance_dzd":987.65,"request_id":"req_9fd8ddec5b2149539860a86dccba58cf","latency_ms":420,"ttft_ms":95}}
+                     *
+                     *     data: [DONE]
+                     */
                     "text/event-stream": unknown;
                 };
             };
@@ -2890,6 +2903,28 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["MessagesResponse"];
+                    /**
+                     * @example event: message_start
+                     *     data: {"type":"message_start","message":{"id":"msg_79037612-d7c2-43e0-8494-c560f97c61ea","type":"message","role":"assistant","model":"deepseek-ai/DeepSeek-V4-Pro","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":0,"output_tokens":0}}}
+                     *
+                     *     event: content_block_start
+                     *     data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
+                     *
+                     *     event: content_block_delta
+                     *     data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello! "}}
+                     *
+                     *     event: content_block_delta
+                     *     data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"How can I help you today?"}}
+                     *
+                     *     event: content_block_stop
+                     *     data: {"type":"content_block_stop","index":0}
+                     *
+                     *     event: message_delta
+                     *     data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"input_tokens":10,"output_tokens":8}}
+                     *
+                     *     event: message_stop
+                     *     data: {"type":"message_stop"}
+                     */
                     "text/event-stream": unknown;
                 };
             };
