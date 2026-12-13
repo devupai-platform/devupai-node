@@ -64,60 +64,43 @@ describe("version", () => {
     });
 });
 
+/** The environment variable that names the private word-list file. */
+const TERMS_ENV = "DEVUP_PUBLIC_TERMS_FILE";
+
+interface PublicTerms {
+    hashes: Set<string>;
+    /** Why the list is empty (a local run without the file). */
+    unavailable?: string;
+}
+
+function inCi(env: NodeJS.ProcessEnv): boolean {
+    return !["", "0", "false", "no"].includes((env.CI ?? "").trim().toLowerCase());
+}
+
 /**
- * sha256 (first 16 hex chars) of lower-cased terms that must not appear in public text.
- * Hashes, so that this public file does not itself list the terms.
+ * sha256 (first 16 hex chars) of lower-cased terms that must not appear in public text: 13 wording-rule entries and
+ * 26 review-list entries. The list is not part of this repository. It is the private file that `DEVUP_PUBLIC_TERMS_FILE`
+ * names (a CI secret, JSON with a `node` list). Without it the word tests fail in CI and are skipped locally.
  */
-const FORBIDDEN_TERM_HASHES = new Set([
-    // Wording rules of the SDK documentation and the error codes that are not public.
-    "4ea5ee68fea05586",
-    "a74e503354fdd464",
-    "1581e27de87bffae",
-    "7b76de4c4c1b0103",
-    "ed2db96c7d99f13e",
-    "bcd475104a873a42",
-    "5c7ee2074b65853f",
-    "dbf880608a5fe7ae",
-    "fc6672ade6fd208a",
-    "88fc4d7bf12e0d73",
-    "7b9fde2dd505251b",
-    "6b86ac84384ccbf2",
-    "09c27ea4804eaf5d",
-    // The review word list, with inflections (comments avoid the words themselves).
-    // Keeping stored copies of responses: 4 forms.
-    "5e1ecee06a7fc06f",
-    "efbe9d5743db5752",
-    "3673014e72b67383",
-    "6fe78deb222783bc",
-    // Setting funds aside before a request: 4 forms.
-    "e8b22d83b417e85b",
-    "3b97260d76d3d7df",
-    "c20dea4d876b5b8f",
-    "e77b141e2388d56c",
-    // Finalizing a charge: 5 forms (incl. the noun).
-    "6868e83de35c465d",
-    "36809acb6fbb9c3e",
-    "d31e014808ecdd2a",
-    "0a0dcac5952689a5",
-    "a75c433ab2ae1daf",
-    // Choosing where a request goes: 4 more forms (the -ing form is in the list above).
-    "8a84e406c08ac959",
-    "e22bc966d9352957",
-    "a45814b02024a5fa",
-    "74c95604043427f0",
-    // Conditional code paths: 3 forms.
-    "f38c764c8aa00b65",
-    "dce1905351040e79",
-    "0b007b691d007943",
-    // The service behind a model: 2 forms.
-    "5c4c1964340aca5b",
-    "1e19bab29bc6432a",
-    // Forwarding (the 3.x name of images.download): 4 forms.
-    "1241936d4dd3aad6",
-    "a04c3b825fab3627",
-    "b09f17ea1b5ca77b",
-    "ea2fae23d900274b",
-]);
+function loadPublicTerms(env: NodeJS.ProcessEnv): PublicTerms {
+    const file = (env[TERMS_ENV] ?? "").trim();
+    if (file && existsSync(file) && statSync(file).isFile()) {
+        const data = JSON.parse(readFileSync(file, "utf8")) as { node?: unknown };
+        const list = data.node;
+        if (!Array.isArray(list) || !list.every((v) => typeof v === "string" && /^[0-9a-f]{16}$/.test(v))) {
+            throw new Error(`${TERMS_ENV}: 'node' must be a list of 16 lower-case hex chars`);
+        }
+        return { hashes: new Set(list as string[]) };
+    }
+    const reason = file ? `${TERMS_ENV} names no readable file` : `${TERMS_ENV} is not set`;
+    if (inCi(env)) throw new Error(`${reason}: the public-text word check needs the private word list in CI`);
+    return { hashes: new Set(), unavailable: reason };
+}
+
+const TERMS = loadPublicTerms(process.env);
+const FORBIDDEN_TERM_HASHES = TERMS.hashes;
+const SKIP_WORDS = TERMS.unavailable !== undefined;
+if (SKIP_WORDS) console.warn(`public-text word check skipped locally: ${TERMS.unavailable} (CI fails without it)`);
 
 /** A legitimate use of a listed word: a literal text removed from a line before its words are checked. */
 interface AllowedText {
@@ -229,10 +212,38 @@ describe("public text", () => {
     it("the self-check hashes the way the list was built", () => {
         expect(termHash("Example")).toBe(termHash("example"));
         expect(words("fooBar baz-qux")).toEqual(expect.arrayContaining(["fooBar", "foo", "Bar", "baz-qux", "baz", "qux"]));
+    });
+
+    it.skipIf(SKIP_WORDS)("the private list has the 13 wording-rule and 26 review-list entries", () => {
         expect(FORBIDDEN_TERM_HASHES.size).toBe(13 + 26);
     });
 
-    it("the exception list removes only its own text, and whole-word matching skips longer words", () => {
+    it("the word list is read from the private file, CI fails without it and a local run skips", () => {
+        const dir = mkdtempSync(path.join(os.tmpdir(), "devupai-terms-"));
+        try {
+            const good = path.join(dir, "terms.json");
+            writeFileSync(good, JSON.stringify({ node: [termHash("fixtureterm")] }));
+            expect([...loadPublicTerms({ [TERMS_ENV]: good }).hashes]).toEqual([termHash("fixtureterm")]);
+            expect(() => loadPublicTerms({ CI: "true" })).toThrow(TERMS_ENV);
+            expect(() => loadPublicTerms({ CI: "1", [TERMS_ENV]: path.join(dir, "missing.json") })).toThrow(TERMS_ENV);
+            expect(loadPublicTerms({}).unavailable).toBe(`${TERMS_ENV} is not set`);
+            expect(loadPublicTerms({ CI: "false" }).hashes.size).toBe(0);
+            const bad = path.join(dir, "bad.json");
+            writeFileSync(bad, JSON.stringify({ node: ["x"] }));
+            expect(() => loadPublicTerms({ [TERMS_ENV]: bad })).toThrow(TERMS_ENV);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it("no hash list is stored in this repository", () => {
+        // The list lives only in the private file: a run of quoted 16-hex strings in tests or scripts is a regression.
+        const run = /(?:["'][0-9a-f]{16}["']\s*,\s*){4,}["'][0-9a-f]{16}["']/;
+        const files = [...listFiles(path.join(ROOT, "tests"), /\.(m?[jt]s)$/), ...listFiles(path.join(ROOT, "scripts"), /\.(m?js|cjs)$/)];
+        expect(files.filter((f) => run.test(readFileSync(f, "utf8"))).map(rel)).toEqual([]);
+    });
+
+    it.skipIf(SKIP_WORDS)("the exception list removes only its own text, and whole-word matching skips longer words", () => {
         const unique = (list: string[]): string[] => [...new Set(list)];
         for (const entry of ALLOWED_TEXT) {
             // Each entry contains at least one listed word, so it is a real exception...
@@ -255,7 +266,7 @@ describe("public text", () => {
         expect(checked).toContain(SELF);
     });
 
-    it("no word of the wording-rule and review lists and no non-public error code in src, tests, scripts, docs/v3, README, CHANGELOG, migration notes, package.json or CI, outside the commented exception list", () => {
+    it.skipIf(SKIP_WORDS)("no word of the wording-rule and review lists and no non-public error code in src, tests, scripts, docs/v3, README, CHANGELOG, migration notes, package.json or CI, outside the commented exception list", () => {
         const hits: string[] = [];
         for (const file of publicFiles()) {
             const name = rel(file);
