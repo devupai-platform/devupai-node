@@ -18,7 +18,7 @@ export interface WebhookSuccessPayload {
     status: "succeeded";
     /** Token usage of the request. */
     usage: WebhookUsage;
-    /** Final cost of the request in DZD. */
+    /** Final cost of the request in DZD, to 6 decimals. */
     cost_dzd: number;
     /** Status of the charge. */
     settlement: "settled";
@@ -46,7 +46,7 @@ export interface WebhookErrorPayload {
     status: "failed";
     /** Token usage of the request (zero when the request ended with an error). */
     usage: WebhookUsage;
-    /** Cost of the request in DZD (`null` when the request ended with an error). */
+    /** Cost of the request in DZD, to 6 decimals (`null` when the request ended with an error). */
     cost_dzd: null;
     /** Status of the charge. */
     settlement: "failed";

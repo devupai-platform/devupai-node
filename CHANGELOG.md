@@ -3,6 +3,24 @@
 All notable changes to the `devupai` package are listed here. Earlier 3.x
 entries are in [docs/v3/CHANGELOG_V3.md](https://github.com/devupai-platform/devupai-node/blob/main/docs/v3/CHANGELOG_V3.md).
 
+## [4.4.1]
+
+No breaking changes. Model objects now include the retirement schedule the
+API returns. Upgrade with `npm install devupai@latest`.
+
+### Added
+
+- `lifecycle` on model objects (`client.models.list()` and
+  `client.models.retrieve()`): `{ status, sunset_at }`, present only when the
+  model is scheduled for retirement. From `sunset_at` on, the model is no
+  longer listed and requests to it return HTTP 410 `model_retired`.
+
+### Docs
+
+- Money figures in DZD (`cost_dzd`, `balance_dzd` and the others) are
+  described as given to 6 decimals, and rerank `relevance_score` as returned
+  as the model gives it.
+
 ## [4.4.0]
 
 No breaking changes. Full parity with the DEVUP AI API (OpenAPI 1.7.0), plus

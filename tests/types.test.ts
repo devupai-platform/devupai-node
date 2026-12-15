@@ -123,6 +123,13 @@ function typeChecks(client: DevupAI): void {
     expectTypeOf(withoutFamily.family).toEqualTypeOf<string | undefined>();
     expectTypeOf(withFamily.family).toEqualTypeOf<string | undefined>();
 
+    // ModelObject.lifecycle (4.4.1) is optional: present only for a model scheduled for retirement.
+    expectTypeOf<ModelObject["lifecycle"]>().toEqualTypeOf<{ status: "deprecated"; sunset_at: string } | undefined>();
+    const active: Pick<ModelObject, "lifecycle"> = {};
+    const retiring: Pick<ModelObject, "lifecycle"> = { lifecycle: { status: "deprecated", sunset_at: "2027-01-31T00:00:00Z" } };
+    expectTypeOf(active.lifecycle).toEqualTypeOf<{ status: "deprecated"; sunset_at: string } | undefined>();
+    expect(retiring.lifecycle?.sunset_at).toBe("2027-01-31T00:00:00Z");
+
     // Rerank: return_documents is optional.
     const rerank: RerankCreateParams = { model: MODEL_B, query: "q", documents: ["a"] };
     void client.rerank.create(rerank);

@@ -459,12 +459,12 @@ export interface components {
         DevUpBilling: {
             /**
              * Format: double
-             * @description Cost of this request in Algerian Dinar.
+             * @description Cost of this request in Algerian Dinar. Given to 6 decimals.
              */
             cost_dzd?: number;
             /**
              * Format: double
-             * @description Remaining account balance in Algerian Dinar after this request.
+             * @description Remaining account balance in Algerian Dinar after this request. Given to 6 decimals.
              */
             balance_dzd?: number;
             /** @description Equal to the `x-request-id` response header. Returned by chat completions, Responses, embeddings, rerank, image generation, image edits, speech, transcription, inference and video. */
@@ -480,12 +480,12 @@ export interface components {
         DevUpStreamBilling: {
             /**
              * Format: double
-             * @description Cost of this request in Algerian Dinar, or null when it is not known yet when the stream ends.
+             * @description Cost of this request in Algerian Dinar, or null when it is not known yet when the stream ends. Given to 6 decimals.
              */
             cost_dzd: number | null;
             /**
              * Format: double
-             * @description Remaining account balance in Algerian Dinar after this request. Null exactly when `cost_dzd` is null.
+             * @description Remaining account balance in Algerian Dinar after this request. Null exactly when `cost_dzd` is null. Given to 6 decimals.
              */
             balance_dzd: number | null;
             /** @description Equal to the `x-request-id` response header. */
@@ -659,12 +659,12 @@ export interface components {
         ChatCompletionCostEstimate: {
             /**
              * Format: double
-             * @description Estimated input cost in Algerian Dinar for `input_tokens` with zero output tokens.
+             * @description Estimated input cost in Algerian Dinar for `input_tokens` with zero output tokens. Given to 6 decimals.
              */
             input_cost_dzd: number;
             /**
              * Format: double
-             * @description Maximum cost ceiling in Algerian Dinar that the chat request could reach.
+             * @description Maximum cost ceiling in Algerian Dinar that the chat request could reach. Given to 6 decimals.
              */
             max_cost_dzd: number;
             /** @description Maximum output tokens covered by `max_cost_dzd`, total across all `n` choices. */
@@ -1111,7 +1111,7 @@ export interface components {
             results: {
                 /** @description The index of the document in the original request array. */
                 index: number;
-                /** @description The semantic relevance score for the document. */
+                /** @description The semantic relevance score for the document. Returned as the model gives it, not rounded. */
                 relevance_score: number;
                 /** @description The original document text (only included if return_documents is true). */
                 document?: string;
@@ -1722,6 +1722,19 @@ export interface components {
             max_output_tokens?: number;
             /** @description Whether the model has been superseded by a newer version. */
             is_replaced: boolean;
+            /** @description Present only when the model is scheduled for retirement. Omitted for active models. Once the retirement time (`sunset_at`) is reached, the model is removed from `/v1/models` and requests to it return HTTP 410 (`model_retired`). */
+            lifecycle?: {
+                /**
+                 * @description Scheduled retirement status.
+                 * @enum {string}
+                 */
+                status: "deprecated";
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 UTC timestamp at which the model will be retired.
+                 */
+                sunset_at: string;
+            };
             pricing: components["schemas"]["ModelPricing"];
             /** @description Supported modality or capability flags (e.g. multimodal, OCR). */
             capabilities?: string[];
@@ -2050,7 +2063,7 @@ export interface components {
         BalanceResponse: {
             /**
              * Format: double
-             * @description Current account balance in Algerian Dinar (DZD).
+             * @description Current account balance in Algerian Dinar (DZD). Given to 6 decimals.
              */
             balance_dzd: number;
         };
@@ -2617,7 +2630,7 @@ export interface operations {
                      *
                      *     data: {"id":"chatcmpl-79037612-d7c2-43e0-8494-c560f97c61ea","object":"chat.completion.chunk","created":1700000000,"model":"deepseek-ai/DeepSeek-V4-Pro","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
                      *
-                     *     data: {"id":"chatcmpl-79037612-d7c2-43e0-8494-c560f97c61ea","object":"chat.completion.chunk","created":1700000000,"model":"deepseek-ai/DeepSeek-V4-Pro","choices":[],"usage":{"prompt_tokens":10,"completion_tokens":8,"total_tokens":18},"_devup":{"cost_dzd":0.0123,"balance_dzd":987.65,"request_id":"req_9fd8ddec5b2149539860a86dccba58cf","latency_ms":420,"ttft_ms":95}}
+                     *     data: {"id":"chatcmpl-79037612-d7c2-43e0-8494-c560f97c61ea","object":"chat.completion.chunk","created":1700000000,"model":"deepseek-ai/DeepSeek-V4-Pro","choices":[],"usage":{"prompt_tokens":10,"completion_tokens":8,"total_tokens":18},"_devup":{"cost_dzd":0.0123,"balance_dzd":987.651234,"request_id":"req_9fd8ddec5b2149539860a86dccba58cf","latency_ms":420,"ttft_ms":95}}
                      *
                      *     data: [DONE]
                      */
@@ -2818,7 +2831,7 @@ export interface operations {
                      *     data: {"type":"response.output_item.done","sequence_number":9,"output_index":0,"item":{"id":"msg_01j8k9m0n1p2q3r4s5t6u7v8wa","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"Golden dunes at dawn...","annotations":[]}]}}
                      *
                      *     event: response.completed
-                     *     data: {"type":"response.completed","sequence_number":10,"response":{"id":"resp_01j8k9m0n1p2q3r4s5t6u7v8w9","object":"response","created_at":1700000000,"model":"deepseek-ai/DeepSeek-V4-Pro","status":"completed","output":[{"id":"msg_01j8k9m0n1p2q3r4s5t6u7v8wa","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"Golden dunes at dawn...","annotations":[]}]}],"usage":{"input_tokens":14,"output_tokens":21,"total_tokens":35}},"_devup":{"cost_dzd":0.0123,"balance_dzd":987.65,"request_id":"req_9fd8ddec5b2149539860a86dccba58cf"}}
+                     *     data: {"type":"response.completed","sequence_number":10,"response":{"id":"resp_01j8k9m0n1p2q3r4s5t6u7v8w9","object":"response","created_at":1700000000,"model":"deepseek-ai/DeepSeek-V4-Pro","status":"completed","output":[{"id":"msg_01j8k9m0n1p2q3r4s5t6u7v8wa","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"Golden dunes at dawn...","annotations":[]}]}],"usage":{"input_tokens":14,"output_tokens":21,"total_tokens":35}},"_devup":{"cost_dzd":0.0123,"balance_dzd":987.651234,"request_id":"req_9fd8ddec5b2149539860a86dccba58cf"}}
                      */
                     "text/event-stream": unknown;
                 };
@@ -3323,11 +3336,11 @@ export interface operations {
                      *       "results": [
                      *         {
                      *           "index": 0,
-                     *           "relevance_score": 0.9854
+                     *           "relevance_score": 0.98541736
                      *         },
                      *         {
                      *           "index": 1,
-                     *           "relevance_score": 0.0012
+                     *           "relevance_score": 0.00119482
                      *         }
                      *       ],
                      *       "_devup": {
@@ -4150,7 +4163,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         _devup?: components["schemas"]["DevUpBilling"] | {
-                            /** @description Estimated cost of the request in Algerian Dinar (DZD). The final cost is `cost_dzd` in the webhook callback. */
+                            /** @description Estimated cost of the request in Algerian Dinar (DZD). The final cost is `cost_dzd` in the webhook callback. Given to 6 decimals. */
                             reserved_dzd: number;
                             /**
                              * @description Status of the charge.
@@ -4221,7 +4234,7 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "balance_dzd": 500
+                     *       "balance_dzd": 732.6093
                      *     }
                      */
                     "application/json": components["schemas"]["BalanceResponse"];
@@ -4427,7 +4440,7 @@ export interface operations {
                     };
                     /**
                      * Format: double
-                     * @description Final cost of the request in Algerian Dinar (DZD).
+                     * @description Final cost of the request in Algerian Dinar (DZD). Given to 6 decimals.
                      */
                     cost_dzd: number;
                     /**
@@ -4456,7 +4469,7 @@ export interface operations {
                     };
                     /**
                      * Format: double
-                     * @description Final cost of the request in Algerian Dinar (DZD), or `null`.
+                     * @description Final cost of the request in Algerian Dinar (DZD), or `null`. Given to 6 decimals.
                      */
                     cost_dzd: number | null;
                     /**
