@@ -37,7 +37,11 @@ export type KnownNoticeCode = (typeof NOTICE_CODES)[number];
 /** Open union of known notice codes and any future code returned by the API. */
 export type NoticeCode = KnownNoticeCode | (string & {});
 
-/** Documented public API error codes reachable with an API key. */
+/**
+ * Documented public API error codes reachable with an API key: the model API codes, then the
+ * compute API codes that only the compute endpoints return (`client.compute.*`, reached with a
+ * compute API key).
+ */
 export const ERROR_CODES = [
     "invalid_request_body",
     "missing_model",
@@ -115,6 +119,41 @@ export const ERROR_CODES = [
     "voice_registration_failed",
     "model_pricing_error",
     "storage_error",
+    // Compute API (client.compute.*).
+    "compute_access_restricted",
+    "compute_consent_required",
+    "compute_instance_limit_reached",
+    "compute_key_required",
+    "compute_scope_insufficient",
+    "compute_temporarily_unavailable",
+    "compute_top_up_required",
+    "compute_usage_unavailable",
+    "compute_volume_limit_reached",
+    "credential_not_available",
+    "duplicate_request",
+    "forbidden_origin",
+    "idempotency_key_required",
+    "idempotency_key_reused",
+    "instance_terminated",
+    "insufficient_capacity",
+    "invalid_cursor",
+    "invalid_date_range",
+    "invalid_flavor",
+    "invalid_gpu",
+    "invalid_instance_state",
+    "invalid_request",
+    "invalid_ssh_public_key",
+    "invalid_template",
+    "invalid_template_input",
+    "invalid_vcpu_count",
+    "method_not_allowed",
+    "network_volume_in_use",
+    "network_volume_not_found",
+    "not_found",
+    "out_of_stock",
+    "template_gpu_count",
+    "template_not_compatible",
+    "validation_error",
 ] as const;
 
 /** A known public API error code from {@link ERROR_CODES}. */

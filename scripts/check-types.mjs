@@ -5,8 +5,10 @@
  * 2. Regenerating the schema (into a temporary directory, same flags as
  *    generate:types) must give the committed src/internal/openapi-schema.ts
  *    (line endings normalised to LF before comparing).
+ * 3. Regenerating src/internal/spec-constants.ts the same way must give the
+ *    committed file.
  *
- * Usage: node scripts/check-types.mjs [--spec <yaml>] [--hash <file>] [--schema <ts>]
+ * Usage: node scripts/check-types.mjs [--spec <yaml>] [--hash <file>] [--schema <ts>] [--constants <ts>]
  * The optional paths (resolved from the current directory) default to the
  * repository files; they exist so the check itself can be tested on copies.
  * Exit 0 when everything matches, 1 otherwise.
@@ -20,7 +22,15 @@ import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-import { generateSchema, HASH_PATH, SCHEMA_PATH, SDK_ROOT, SPEC_PATH } from "./generate-types.mjs";
+import {
+    CONSTANTS_PATH,
+    generateSchema,
+    HASH_PATH,
+    renderSpecConstants,
+    SCHEMA_PATH,
+    SDK_ROOT,
+    SPEC_PATH,
+} from "./generate-types.mjs";
 
 const FIX_HINT =
     "Run `npm run sync:spec` (from the platform repository checkout), then `npm run generate:types`, and commit the results.";
@@ -46,19 +56,21 @@ try {
             spec: { type: "string" },
             hash: { type: "string" },
             schema: { type: "string" },
+            constants: { type: "string" },
         },
         strict: true,
         allowPositionals: false,
     }));
 } catch (error) {
-    fail(`${error instanceof Error ? error.message : String(error)}\nUsage: node scripts/check-types.mjs [--spec <yaml>] [--hash <file>] [--schema <ts>]`);
+    fail(`${error instanceof Error ? error.message : String(error)}\nUsage: node scripts/check-types.mjs [--spec <yaml>] [--hash <file>] [--schema <ts>] [--constants <ts>]`);
 }
 
 const specPath = values.spec ? path.resolve(values.spec) : SPEC_PATH;
 const hashPath = values.hash ? path.resolve(values.hash) : HASH_PATH;
 const schemaPath = values.schema ? path.resolve(values.schema) : SCHEMA_PATH;
+const constantsPath = values.constants ? path.resolve(values.constants) : CONSTANTS_PATH;
 
-for (const required of [specPath, hashPath, schemaPath]) {
+for (const required of [specPath, hashPath, schemaPath, constantsPath]) {
     if (!fs.existsSync(required)) {
         fail(`${display(required)} is missing. ${FIX_HINT}`);
     }
@@ -113,5 +125,20 @@ if (committed !== fresh) {
     );
 }
 
+// (3) The committed spec constants must equal a fresh generation.
+let freshConstants;
+try {
+    freshConstants = renderSpecConstants(fs.readFileSync(specPath, "utf8"));
+} catch (error) {
+    fail(`could not regenerate the spec constants: ${error instanceof Error ? error.message : String(error)}`);
+}
+if (toLf(fs.readFileSync(constantsPath, "utf8")) !== freshConstants) {
+    fail(
+        `${display(constantsPath)} differs from the constants generated from ${display(specPath)}. ` +
+            "Do not edit the generated file by hand; run `npm run generate:types` and commit the result.",
+    );
+}
+
 console.log(`check:types: ${display(specPath)} matches ${display(hashPath)} (${actualHash})`);
 console.log(`check:types: ${display(schemaPath)} is up to date`);
+console.log(`check:types: ${display(constantsPath)} is up to date`);

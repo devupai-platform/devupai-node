@@ -8,9 +8,10 @@
  * Fields that carry files in multipart requests are typed as `Blob | File | Uint8Array`.
  */
 
-import type { components } from "./internal/openapi-schema";
+import type { components, operations } from "./internal/openapi-schema";
 
 type Schemas = components["schemas"];
+type Operations = operations;
 
 /** A file sent in a multipart request. */
 type BinaryInput = Blob | File | Uint8Array;
@@ -404,3 +405,163 @@ export type AccountAvatar = Schemas["AccountAvatar"];
 
 /** The response of `GET /health`. */
 export type HealthResponse = Schemas["HealthResponse"];
+
+// ---------------------------------------------------------------------------
+// Compute (client.compute.*)
+// ---------------------------------------------------------------------------
+
+/**
+ * A response value with the values known today, open to a value added later: autocomplete
+ * offers the known ones, and a new one is still accepted (the SDK never rejects it at run time).
+ */
+type Open<T extends string> = T | (string & {});
+
+/** The query parameters of a compute operation (all optional). */
+type ComputeQuery<K extends keyof Operations> = NonNullable<Operations[K]["parameters"]["query"]>;
+
+/** A page of a compute list: `object`, `data`, `has_more`, `first_id` and `last_id`. */
+type ComputeListOf<T> = Schemas["ComputeListBase"] & { data: T[] };
+
+/** How available a compute type is now (`high`, `medium`, `low`, `unavailable`, or a later value). */
+export type ComputeAvailability = Open<Schemas["ComputeAvailability"]>;
+
+/** A network volume type (`standard`, `high_performance`, or a later value). */
+export type ComputeVolumeType = Open<Schemas["ComputeVolume"]["type"]>;
+
+/** The kind of sign-in credential of an instance (`jupyter`, `api_key`, `admin_password`, or a later value). */
+export type ComputeCredentialKind = Open<Schemas["ComputeInstanceCredential"]["kind"]>;
+
+/** The status of a compute instance (`pending`, `running`, `stopping`, `stopped`, `terminating`, `terminated`, `failed`, or a later value). */
+export type ComputeInstanceStatus = Open<Schemas["ComputeInstanceStatus"]>;
+
+/** One GPU type of `GET /v1/compute/gpu-types`. Its `id` is a plain string, as the catalog lists it. */
+export type ComputeGpuType = OmitKnown<Schemas["ComputeGpuType"], "availability"> & { availability: ComputeAvailability };
+
+/** The response of `GET /v1/compute/gpu-types`. */
+export type ComputeGpuTypeList = ComputeListOf<ComputeGpuType>;
+
+/** The query of `GET /v1/compute/gpu-types`. */
+export type ComputeGpuTypeListParams = ComputeQuery<"listComputeGpuTypes">;
+
+/** One size of a CPU type: send its `vcpu_count` when you create a CPU instance. */
+export type ComputeCpuSize = Schemas["ComputeCpuSize"];
+
+/** One CPU type of `GET /v1/compute/cpu-types`. Its `id` is a plain string, as the catalog lists it. */
+export type ComputeCpuType = OmitKnown<Schemas["ComputeCpuType"], "availability"> & { availability: ComputeAvailability };
+
+/** The response of `GET /v1/compute/cpu-types`. */
+export type ComputeCpuTypeList = ComputeListOf<ComputeCpuType>;
+
+/** The query of `GET /v1/compute/cpu-types`. */
+export type ComputeCpuTypeListParams = ComputeQuery<"listComputeCpuTypes">;
+
+/** One region of `GET /v1/compute/regions`. */
+export type ComputeRegion = OmitKnown<Schemas["ComputeRegion"], "volume_types"> & { volume_types: ComputeVolumeType[] };
+
+/** The response of `GET /v1/compute/regions`. */
+export type ComputeRegionList = ComputeListOf<ComputeRegion>;
+
+/** One template of `GET /v1/compute/templates`. Send its `id` as `template` when you create an instance. */
+export type ComputeTemplate = OmitKnown<Schemas["ComputeTemplate"], "type" | "source" | "credential_kind"> & {
+    type: Open<Schemas["ComputeTemplate"]["type"]>;
+    source: Open<Schemas["ComputeTemplate"]["source"]>;
+    credential_kind?: ComputeCredentialKind;
+};
+
+/** The response of `GET /v1/compute/templates`. */
+export type ComputeTemplateList = ComputeListOf<ComputeTemplate>;
+
+/** The query of `GET /v1/compute/templates`. */
+export type ComputeTemplateListParams = ComputeQuery<"listComputeTemplates">;
+
+/** The body of `POST /v1/compute/quotes`: a GPU instance, a CPU instance or a network volume configuration. */
+export type ComputeQuoteCreateParams = Schemas["ComputeQuoteRequest"];
+
+/** The response of `POST /v1/compute/quotes`: the prices of the configuration, in DZD with at most 6 decimals. */
+export type ComputeQuote = Schemas["ComputeQuote"];
+
+/** The response of `GET /v1/compute/limits`: the account's compute limits, consent and readiness. */
+export type ComputeLimits = Schemas["ComputeLimits"];
+
+/** The response of `GET /v1/compute/usage`: compute charges per day or month, as 6-decimal DZD strings. */
+export type ComputeUsageTotals = OmitKnown<Schemas["ComputeUsageTotals"], "granularity"> & {
+    granularity: Open<Schemas["ComputeUsageTotals"]["granularity"]>;
+};
+
+/** The query of `GET /v1/compute/usage`. */
+export type ComputeUsageRetrieveParams = ComputeQuery<"getComputeUsage">;
+
+/** A compute instance. Its `status` accepts a value added later. */
+export type ComputeInstance = OmitKnown<Schemas["ComputeInstance"], "status" | "credential"> & {
+    status: ComputeInstanceStatus;
+    /** The kind of sign-in credential the instance has, or null. Read the credential with `instances.credentials.retrieve(id)`. */
+    credential: { kind: ComputeCredentialKind } | null;
+};
+
+/** The response of `GET /v1/compute/instances`. */
+export type ComputeInstanceList = ComputeListOf<ComputeInstance>;
+
+/** The query of `GET /v1/compute/instances`. */
+export type ComputeInstanceListParams = ComputeQuery<"listComputeInstances">;
+
+/** The body of `POST /v1/compute/instances`: a GPU or a CPU instance. */
+export type ComputeInstanceCreateParams = Schemas["ComputeInstanceCreateRequest"];
+
+/**
+ * The sign-in credential returned once, by the create. `secret` is absent when it cannot be read
+ * now: read it later with `instances.credentials.retrieve(id)`. `console.log` and `util.inspect`
+ * show `secret` as `'***'`; the field itself keeps the real value.
+ */
+export type ComputeCreatedInstanceCredential = {
+    kind: ComputeCredentialKind;
+    /** The login name, when the kind has one. */
+    login: string | null;
+    /** The secret. Store it safely and never log it. */
+    secret?: string;
+};
+
+/** The response of `POST /v1/compute/instances`: the instance, with its sign-in credential once. */
+export type ComputeCreatedInstance = OmitKnown<ComputeInstance, "credential"> & {
+    credential?: ComputeCreatedInstanceCredential | null;
+};
+
+/**
+ * The response of `GET /v1/compute/instances/{id}/credentials`. `console.log` and `util.inspect`
+ * show `secret` as `'***'`; the field itself keeps the real value.
+ */
+export type ComputeInstanceCredential = OmitKnown<Schemas["ComputeInstanceCredential"], "kind"> & { kind: ComputeCredentialKind };
+
+/** One line of `GET /v1/compute/instances/{id}/charges`. Amounts are 6-decimal DZD strings. */
+export type ComputeCharge = OmitKnown<Schemas["ComputeCharge"], "type" | "billed_status"> & {
+    type: Open<"charge" | "credit">;
+    billed_status: Open<"running" | "stopped"> | null;
+};
+
+/** The response of `GET /v1/compute/instances/{id}/charges`. */
+export type ComputeChargeList = ComputeListOf<ComputeCharge> & { range: Schemas["ComputeUsageRange"] };
+
+/** The query of `GET /v1/compute/instances/{id}/charges`. */
+export type ComputeChargeListParams = ComputeQuery<"listComputeInstanceCharges">;
+
+/** The response of `GET /v1/compute/instances/{id}/load`. */
+export type ComputeLoadSeries = OmitKnown<Schemas["ComputeLoadSeries"], "resolution"> & {
+    resolution: Open<Schemas["ComputeLoadSeries"]["resolution"]>;
+};
+
+/** The query of `GET /v1/compute/instances/{id}/load`. */
+export type ComputeLoadRetrieveParams = ComputeQuery<"getComputeInstanceLoad">;
+
+/** A network volume. */
+export type ComputeVolume = OmitKnown<Schemas["ComputeVolume"], "type"> & { type: ComputeVolumeType };
+
+/** The response of `GET /v1/compute/volumes`. */
+export type ComputeVolumeList = ComputeListOf<ComputeVolume>;
+
+/** The query of `GET /v1/compute/volumes`. */
+export type ComputeVolumeListParams = ComputeQuery<"listComputeVolumes">;
+
+/** The body of `POST /v1/compute/volumes`. */
+export type ComputeVolumeCreateParams = Schemas["ComputeVolumeCreateRequest"];
+
+/** The response of `DELETE /v1/compute/volumes/{id}`. */
+export type ComputeVolumeDeleted = Schemas["ComputeVolumeDeleted"];

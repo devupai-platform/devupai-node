@@ -2,6 +2,7 @@ import { APIClient, type ClientOptions } from "./core/client";
 import { Audio } from "./resources/audio";
 import { Balance } from "./resources/balance";
 import { Chat } from "./resources/chat";
+import { Compute } from "./resources/compute";
 import { Embeddings } from "./resources/embeddings";
 import { Health } from "./resources/health";
 import { Images } from "./resources/images";
@@ -56,13 +57,20 @@ class DevupAI {
     readonly health: Health;
     /** Webhook signature verification and event construction. */
     readonly webhooks: Webhooks;
+    /**
+     * DEVUP Compute: GPU and CPU instances and network volumes, with the compute API key
+     * (`computeApiKey` or the `DEVUP_COMPUTE_KEY` environment variable). Server-side only:
+     * keep the compute API key on your server.
+     */
+    readonly compute: Compute;
 
     private readonly _client: APIClient;
 
     /**
      * Creates a client.
      *
-     * @param options - `apiKey` (required), and optionally `baseURL`, `headers`,
+     * @param options - `apiKey` for the model methods, `computeApiKey` for `client.compute`
+     * (or the `DEVUP_COMPUTE_KEY` environment variable), and optionally `baseURL`, `headers`,
      * `maxRetries`, `timeout`, `streamIdleTimeout`, `fetch` and `onDebug`.
      */
     constructor(options: ClientOptions) {
@@ -81,6 +89,7 @@ class DevupAI {
         this.me = new Me(this._client);
         this.health = new Health(this._client);
         this.webhooks = new Webhooks();
+        this.compute = new Compute(this._client);
     }
 }
 
@@ -98,6 +107,7 @@ export {
     DevupAPIError,
     BadRequestError,
     AuthenticationError,
+    MissingAPIKeyError,
     PaymentRequiredError,
     PermissionDeniedError,
     NotFoundError,
@@ -182,3 +192,21 @@ export type { NativeInference, InferenceRunOptions } from "./resources/inference
 export type { Balance } from "./resources/balance";
 export type { Me } from "./resources/me";
 export type { Health } from "./resources/health";
+export { ComputeCreatePromise } from "./resources/compute";
+export type {
+    Compute,
+    ComputeGpuTypes,
+    ComputeCpuTypes,
+    ComputeRegions,
+    ComputeTemplates,
+    ComputeQuotes,
+    ComputeLimitsResource,
+    ComputeUsageResource,
+    ComputeInstances,
+    ComputeInstanceCredentials,
+    ComputeInstanceCharges,
+    ComputeInstanceLoad,
+    ComputeVolumes,
+    ComputeCreateRequestOptions,
+    ComputeCreateWithResponse,
+} from "./resources/compute";

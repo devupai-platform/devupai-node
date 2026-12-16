@@ -416,6 +416,369 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/compute/gpu-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List GPU types
+         * @description Returns the GPU types you can deploy, with their availability, the countries where they can be placed, the largest GPU count per instance and the price per GPU per hour. By default only the types offered now are listed; send `include=unavailable` to list every type, with `offered: false` and `price_per_hour_dzd: null` for the types not offered now. Every item of the list is on one page.
+         */
+        get: operations["listComputeGpuTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compute/cpu-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List CPU types
+         * @description Returns the CPU types you can deploy, with their availability, the countries where they can be placed, the memory per vCPU and the sizes you can create (`sizes[].vcpu_count`), each with its price per hour. By default only the types offered now are listed; send `include=unavailable` to list every type, with `offered: false`, an empty `sizes` and null prices for the types not offered now. Every item of the list is on one page.
+         */
+        get: operations["listComputeCpuTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compute/regions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List regions
+         * @description Returns the regions where instances and network volumes can be placed: the region id to send as `region` when you create a network volume, its name and country, the network volume types it offers, and whether it offers S3-compatible access. Every item of the list is on one page.
+         */
+        get: operations["listComputeRegions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compute/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List templates
+         * @description Returns the templates an instance can start with: GPU templates by default, or CPU templates with `type=cpu`. Send `gpu_type` to see, on each GPU template, whether it is `compatible` with that GPU type and, when it is not, the `reason`. Use a template's `id` as `template` when you create an instance. CPU templates always offer SSH, Jupyter and a web page, and list no `image` and no `ports`. Every item of the list is on one page.
+         */
+        get: operations["listComputeTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compute/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a quote
+         * @description Returns the prices of a GPU instance, a CPU instance or a network volume configuration, as the dashboard shows them. Nothing is created and nothing is reserved. Prices can change: get a quote right before you create. Every `_dzd` figure of the answer has at most 6 decimals. The body is strict: a field that is not listed answers 400 `validation_error`.
+         */
+        post: operations["createComputeQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compute/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get limits and readiness
+         * @description Returns what your account can create now: the live instance and network volume limits and counts, whether the compute data terms are accepted and which countries they cover, whether the first top-up is done, whether new compute is restricted on the account, the balance, and whether an SSH public key is saved. Check it before a create: each `false` matches a refusal the create would answer.
+         */
+        get: operations["getComputeLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compute/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get usage totals
+         * @description Returns your compute charges and credits for a period, per day or per month, and their totals: GPU, CPU and network volume amounts, credits, and the running and stopped seconds. Amounts are strings with 6 decimals. Without `start_time` and `end_time`, the default period applies; the longest period is given in the `invalid_date_range` message.
+         */
+        get: operations["getComputeUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compute/instances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List instances
+         * @description Returns your GPU and CPU instances, newest first, one page at a time. Send `after` with the `last_id` of a page to get the next, older page; send `before` with the `first_id` of a page to get the newer one. `has_more` is in the direction you travel.
+         */
+        get: operations["listComputeInstances"];
+        put?: never;
+        /**
+         * Create an instance
+         * @description Creates a GPU or a CPU instance and starts it. The answer is 201 with the instance, usually `pending`, and its sign-in `credential` with the `secret`; read the credential again later with `GET /v1/compute/instances/{id}/credentials`. Poll `GET /v1/compute/instances/{id}` until the status is `running`.
+         *
+         *     Send an `Idempotency-Key` header. If the answer does not reach you (a timeout, a dropped connection, a 5xx), send the same request again with the same key: you get the answer of the first request, with `Idempotent-Replayed: true`, and never a second instance. While the first request still runs, the answer is 409 `duplicate_request`; retry a moment later with the same key. When the first request created the instance but could not finish its answer, a retry with the same key is answered 409 at first, then, after a while, as a replay (201 with `Idempotent-Replayed: true`). The same key with a different body answers 422 `idempotency_key_reused`. A refusal (4xx) does not keep the key: fix the request and send it again with the same key.
+         *
+         *     The account needs the compute data terms accepted for the country where the instance is placed, a first top-up, and a balance that covers one hour of the configuration (`first_hour_hold_dzd` of `POST /v1/compute/quotes`). Check `GET /v1/compute/limits` first. The SSH public key saved in your account settings is used for SSH. The compute price is fixed when the instance is created; the disk prices follow the current rates. The body is strict: a field that is not listed for the instance type answers 400 `validation_error`.
+         */
+        post: operations["createComputeInstance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compute/instances/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance id, as returned by the create or the list. */
+                id: components["parameters"]["ComputeInstanceIdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get an instance
+         * @description Returns the current state of one of your instances, with its connection details while it is `running`. Poll this endpoint to see a `pending` instance become `running`. `stopping` appears here only, while a stopped CPU instance shuts down. An unknown id and another account's id answer the same 404.
+         */
+        get: operations["getComputeInstance"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an instance
+         * @description Terminates one of your instances. The answer is the instance, usually `terminating`; it becomes `terminated` shortly after. Deleting an instance that has already ended answers 200 with the instance unchanged, so a retry is safe. The request body is not read.
+         */
+        delete: operations["deleteComputeInstance"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compute/instances/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance id, as returned by the create or the list. */
+                id: components["parameters"]["ComputeInstanceIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop an instance
+         * @description Stops one of your `running` instances. Its disks are kept, and it is charged at its stopped price until you start or delete it. Stopping an instance that is already `stopped` or `stopping` answers 200 with the instance unchanged, so a retry is safe. A `pending` instance cannot be stopped yet: wait until it is `running`. The request body is not read.
+         */
+        post: operations["stopComputeInstance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compute/instances/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance id, as returned by the create or the list. */
+                id: components["parameters"]["ComputeInstanceIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an instance
+         * @description Starts one of your `stopped` instances. The answer is the instance, usually `pending`; poll `GET /v1/compute/instances/{id}` until it is `running`. The same account checks as a create apply (compute data terms, first top-up, one hour of the configuration in the balance, the live instance limit). Starting an instance that is `pending` or `running` answers 200 with the instance unchanged, so a retry is safe. The request body is not read.
+         */
+        post: operations["startComputeInstance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compute/instances/{id}/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance id, as returned by the create or the list. */
+                id: components["parameters"]["ComputeInstanceIdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get an instance's credential
+         * @description Returns the sign-in credential of one of your instances: its kind, the login name when the kind has one, and the secret. It is available while the instance is `pending`, `running`, `stopping` or `stopped`. This endpoint needs instances **write** access, even though it is a `GET`: a read-only key never reveals a credential. Every answer carries `Cache-Control: no-store`; do not log or store the secret.
+         */
+        get: operations["getComputeInstanceCredential"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compute/instances/{id}/charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance id, as returned by the create or the list. */
+                id: components["parameters"]["ComputeInstanceIdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List an instance's charges
+         * @description Returns the charge and credit lines of one of your instances, newest first, one page at a time: send `after` with the `last_id` of a page to get the next one. Amounts are strings with 6 decimals. Without `start_time` and `end_time`, the default period applies.
+         */
+        get: operations["listComputeInstanceCharges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compute/instances/{id}/load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance id, as returned by the create or the list. */
+                id: components["parameters"]["ComputeInstanceIdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get an instance's load
+         * @description Returns the CPU, memory and GPU load of one of your instances over a period, as points at 5-minute or 1-hour steps. Each value is a whole percentage or null when no sample covers it. Without `start_time` and `end_time`, the default period applies.
+         */
+        get: operations["getComputeInstanceLoad"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compute/volumes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List network volumes
+         * @description Returns your network volumes, newest first, one page at a time. Send `after` with the `last_id` of a page to get the next, older page; send `before` with the `first_id` of a page to get the newer one.
+         */
+        get: operations["listComputeVolumes"];
+        put?: never;
+        /**
+         * Create a network volume
+         * @description Creates a network volume in a region from `GET /v1/compute/regions`. Attach it to a new instance with `network_volume` in `POST /v1/compute/instances`.
+         *
+         *     Send an `Idempotency-Key` header: the same rules as for `POST /v1/compute/instances` apply (replay with `Idempotent-Replayed: true`, 409 `duplicate_request` while the first request runs, 422 `idempotency_key_reused` for another body). The account needs the compute data terms accepted for the country of the region, a first top-up, and a balance that covers one month of the volume (`per_month_dzd` of `POST /v1/compute/quotes`). The body is strict.
+         */
+        post: operations["createComputeVolume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compute/volumes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The network volume id, as returned by the create or the list. */
+                id: components["parameters"]["ComputeVolumeIdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a network volume
+         * @description Returns one of your network volumes. An unknown id and another account's id answer the same 404.
+         */
+        get: operations["getComputeVolume"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a network volume
+         * @description Deletes one of your network volumes and its data. A volume used by an instance cannot be deleted: terminate the instance first. Deleting a volume again answers 404.
+         */
+        delete: operations["deleteComputeVolume"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export interface webhooks {
     inferenceCallback: {
@@ -2282,6 +2645,651 @@ export interface components {
                 message: string;
             };
         };
+        /**
+         * @description An instance id. GPU instance ids start with `gpu_`, CPU instance ids with `cpu_`.
+         * @example gpu_cm5q2x7k80000abcd12ef34
+         */
+        ComputeInstanceId: string;
+        /**
+         * @description A network volume id. It starts with `vol_`.
+         * @example vol_3b1f7c2e-8d4a-4f6b-9e2a-5c7d1e0f9a8b
+         */
+        ComputeVolumeId: string;
+        /**
+         * @description A charge line id. It starts with `chg_`.
+         * @example chg_k7m2q4x6z3ab
+         */
+        ComputeChargeId: string;
+        /**
+         * @description A region id from `GET /v1/compute/regions`. It starts with `dc_`.
+         * @example dc_q4m7x2k9z3ab
+         */
+        ComputeRegionId: string;
+        /** @description A GPU type id or a CPU type id, as the catalog lists it. */
+        ComputeTypeId: string;
+        /**
+         * @description How available the type is now. `unavailable` types are listed only with `include=unavailable`.
+         * @enum {string}
+         */
+        ComputeAvailability: "high" | "medium" | "low" | "unavailable";
+        ComputeListBase: {
+            /** @enum {string} */
+            object: "list";
+            /** @description Whether more items follow in the direction of travel. Always `false` on the catalog lists, which hold every item on one page. */
+            has_more: boolean;
+            /** @description The id of the first item of `data`, or null when `data` is empty. */
+            first_id: string | null;
+            /** @description The id of the last item of `data`, or null when `data` is empty. */
+            last_id: string | null;
+        };
+        ComputeGpuType: {
+            id: components["schemas"]["ComputeTypeId"];
+            /** @enum {string} */
+            object: "compute.gpu_type";
+            /** @description The display name of the GPU type. */
+            name: string;
+            /** @description The GPU family the dashboard groups the type under. */
+            category: string;
+            /** @description The memory of one GPU, in GB. */
+            vram_gb: number;
+            /** @description The largest number of GPUs of this type one instance can have. */
+            max_gpu_count: number;
+            availability: components["schemas"]["ComputeAvailability"];
+            /** @description Whether the type can be deployed now. */
+            offered: boolean;
+            /** @description The countries (ISO 3166-1 alpha-2 codes) where an instance of this type can be placed. */
+            countries: string[];
+            /** @description The price of one GPU of this type per running hour, in DZD with at most 6 decimals. Null when the type is not offered now. */
+            price_per_hour_dzd: number | null;
+        };
+        ComputeGpuTypeList: components["schemas"]["ComputeListBase"] & {
+            data: components["schemas"]["ComputeGpuType"][];
+        };
+        ComputeCpuSize: {
+            /** @description The vCPU count of this size. Send it as `vcpu_count` when you create a CPU instance. */
+            vcpu_count: number;
+            /** @description The memory of this size, in GB. */
+            memory_gb: number;
+            /** @description The price of this size per running hour, in DZD with at most 6 decimals. */
+            price_per_hour_dzd: number | null;
+        };
+        ComputeCpuType: {
+            id: components["schemas"]["ComputeTypeId"];
+            /** @enum {string} */
+            object: "compute.cpu_type";
+            /** @description The display name of the CPU type. */
+            name: string;
+            /** @description The family the dashboard groups the type under. */
+            category: string;
+            /** @description The memory per vCPU, in GB. */
+            memory_gb_per_vcpu: number;
+            /** @description The smallest vCPU count of the type's sizes. */
+            vcpu_min: number;
+            /** @description The largest vCPU count of the type's sizes. */
+            vcpu_max: number;
+            /** @description The price of one vCPU per running hour, in DZD with at most 6 decimals. Null when the type is not offered now. */
+            price_per_vcpu_hour_dzd: number | null;
+            /** @description The sizes you can create. Empty when the type is not offered now. */
+            sizes: components["schemas"]["ComputeCpuSize"][];
+            availability: components["schemas"]["ComputeAvailability"];
+            /** @description Whether the type can be deployed now. */
+            offered: boolean;
+            /** @description The countries (ISO 3166-1 alpha-2 codes) where an instance of this type can be placed. */
+            countries: string[];
+        };
+        ComputeCpuTypeList: components["schemas"]["ComputeListBase"] & {
+            data: components["schemas"]["ComputeCpuType"][];
+        };
+        /**
+         * @example {
+         *       "id": "dc_q4m7x2k9z3ab",
+         *       "object": "compute.region",
+         *       "name": "Europe 1",
+         *       "country": "FR",
+         *       "volume_types": [
+         *         "standard"
+         *       ],
+         *       "s3_compatible": true
+         *     }
+         */
+        ComputeRegion: {
+            id: components["schemas"]["ComputeRegionId"];
+            /** @enum {string} */
+            object: "compute.region";
+            /** @description The display name of the region. */
+            name: string;
+            /** @description The country of the region (ISO 3166-1 alpha-2 code). */
+            country: string;
+            /** @description The network volume types this region offers. */
+            volume_types: ("standard" | "high_performance")[];
+            /** @description Whether network volumes in this region offer S3-compatible access. */
+            s3_compatible: boolean;
+        };
+        ComputeRegionList: components["schemas"]["ComputeListBase"] & {
+            data: components["schemas"]["ComputeRegion"][];
+        };
+        ComputeTemplatePort: {
+            /** @description The port the template serves on inside the instance. */
+            port: number;
+            /** @enum {string} */
+            protocol: "http" | "tcp";
+        };
+        ComputeTemplateInput: {
+            /** @enum {string} */
+            name: "model";
+            label: string;
+            /** @enum {boolean} */
+            required: false;
+            /** @description The model the template starts when `template_inputs.model` is not sent. */
+            default: string;
+            /** @description The pattern a `template_inputs.model` value must match. */
+            pattern: string;
+            /** @description The longest `template_inputs.model` value accepted. */
+            max_length: number;
+            hint: string;
+        } | {
+            /** @enum {string} */
+            name: "hf_token";
+            label: string;
+            /** @enum {boolean} */
+            required: false;
+            /**
+             * @description The value is a secret. It is never returned by the API.
+             * @enum {boolean}
+             */
+            secret: true;
+            hint: string;
+        };
+        ComputeTemplate: {
+            /** @description The template id. Send it as `template` when you create an instance. */
+            id: string;
+            /** @enum {string} */
+            object: "compute.template";
+            /** @enum {string} */
+            type: "gpu" | "cpu";
+            name: string;
+            category: string;
+            author: string;
+            logo_url: string;
+            /**
+             * @description `devup` for the templates DEVUP AI maintains, `third_party` for a public image.
+             * @enum {string}
+             */
+            source: "devup" | "third_party";
+            /** @description Whether the instance offers SSH. */
+            ssh: boolean;
+            /** @description Whether the instance offers JupyterLab. */
+            jupyter: boolean;
+            /** @description Whether the instance offers a web page. */
+            web: boolean;
+            description?: string;
+            /** @description The group the dashboard shows the template in. */
+            group?: string;
+            /** @description The public image a `third_party` template starts. Absent on `devup` templates. */
+            image?: string;
+            /** @description The main framework of a GPU template. Always sent on GPU templates. */
+            framework?: string | null;
+            /** @description Whether this is the default GPU template. Always sent on GPU templates. */
+            default?: boolean;
+            /** @description The CUDA version the template starts with, when it is known. */
+            cuda?: string | null;
+            /** @description The Python version the template starts with, when it is known. */
+            python?: string | null;
+            /** @description The operating system of the template, when it is known. */
+            os?: string | null;
+            /** @description Sent when you list with `gpu_type`. Whether the template supports that GPU type. */
+            compatible?: boolean;
+            /** @description Sent when `compatible` is `false`. Why the template does not support that GPU type. */
+            reason?: string;
+            ports?: components["schemas"]["ComputeTemplatePort"][];
+            /** @description The values you can send in `template_inputs` when you create an instance with this template. */
+            inputs?: components["schemas"]["ComputeTemplateInput"][];
+            /** @description How the template's web page is signed in to. */
+            auth?: string;
+            /** @description The GPU counts this template accepts. Absent when it accepts every count of the GPU type. */
+            gpu_counts?: number[];
+            /**
+             * @description The kind of credential an instance of this template gets.
+             * @enum {string}
+             */
+            credential_kind?: "jupyter" | "api_key" | "admin_password";
+        };
+        ComputeTemplateList: components["schemas"]["ComputeListBase"] & {
+            data: components["schemas"]["ComputeTemplate"][];
+        };
+        ComputeQuoteRequest: components["schemas"]["ComputeGpuQuoteRequest"] | components["schemas"]["ComputeCpuQuoteRequest"] | components["schemas"]["ComputeVolumeQuoteRequest"];
+        ComputeGpuQuoteRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "gpu";
+            gpu_type: components["schemas"]["ComputeTypeId"];
+            /**
+             * @description At most the type's `max_gpu_count`.
+             * @default 1
+             */
+            gpu_count?: number;
+            /** @description The container disk size, in GB: the same accepted range as an instance create. A size outside it answers 400 `validation_error`. */
+            container_disk_gb: number;
+            /**
+             * @description The volume disk size, in GB. 0 for none. The same accepted range as an instance create; a size outside it answers 400 `validation_error`.
+             * @default 0
+             */
+            volume_disk_gb?: number;
+        };
+        ComputeCpuQuoteRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "cpu";
+            cpu_type: components["schemas"]["ComputeTypeId"];
+            /** @description One of the type's `sizes[].vcpu_count`. */
+            vcpu_count: number;
+            /** @description The container disk size, in GB: the same accepted range as an instance create. A size outside it answers 400 `validation_error`. */
+            container_disk_gb: number;
+        };
+        ComputeVolumeQuoteRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "volume";
+            /** @description The network volume size, in GB, within the range a network volume create accepts. */
+            size_gb: number;
+            /**
+             * @default standard
+             * @enum {string}
+             */
+            volume_type?: "standard" | "high_performance";
+        };
+        ComputeQuote: components["schemas"]["ComputeInstanceQuote"] | components["schemas"]["ComputeVolumeQuote"];
+        /** @description The prices of a GPU or CPU instance configuration. Every `_dzd` figure is in DZD with at most 6 decimals. */
+        ComputeInstanceQuote: {
+            /** @enum {string} */
+            object: "compute.quote";
+            /** @enum {string} */
+            type: "gpu" | "cpu";
+            /** @description GPU quotes only. */
+            gpu_type?: string;
+            /** @description GPU quotes only. */
+            gpu_count?: number;
+            /** @description GPU quotes only. */
+            volume_disk_gb?: number;
+            /** @description CPU quotes only. */
+            cpu_type?: string;
+            /** @description CPU quotes only. */
+            vcpu_count?: number;
+            container_disk_gb: number;
+            /** @description The compute part of the price per running hour. */
+            compute_per_hour_dzd: number;
+            /** @description The disk part of the price per running hour. */
+            running_disk_per_hour_dzd: number;
+            /** @description The price per running hour (compute and disks). */
+            running_per_hour_dzd: number;
+            /** @description The price per hour while the instance is stopped. */
+            stopped_per_hour_dzd: number;
+            /** @description The balance a create or a start needs (one hour of this configuration). */
+            first_hour_hold_dzd: number;
+            rates: {
+                disk_running_per_gb_month_dzd: number;
+                disk_stopped_per_gb_month_dzd: number;
+                volume_standard_per_gb_month_dzd: number;
+                volume_large_per_gb_month_dzd: number | null;
+                volume_large_min_gb: number;
+            };
+        };
+        /** @description The prices of a network volume. Every `_dzd` figure is in DZD with at most 6 decimals. */
+        ComputeVolumeQuote: {
+            /** @enum {string} */
+            object: "compute.quote";
+            /** @enum {string} */
+            type: "volume";
+            size_gb: number;
+            /** @enum {string} */
+            volume_type: "standard" | "high_performance";
+            /** @description The price of this volume per month. A create needs this balance. */
+            per_month_dzd: number;
+            /** @description The price per GB per month that applies to this size. */
+            per_gb_month_dzd: number;
+            /** @description The price per GB per month from a size on, when a lower one applies to large volumes. */
+            large_tier: {
+                min_gb: number;
+                per_gb_month_dzd: number;
+            } | null;
+        };
+        ComputeLimits: {
+            /** @enum {string} */
+            object: "compute.limits";
+            /** @description The most instances that can be starting or running at once. Null when no limit is set. */
+            max_live_instances: number | null;
+            /** @description The instances starting or running now. */
+            live_instances: number;
+            /** @description The most network volumes the account can hold. Null when no limit is set. */
+            max_network_volumes: number | null;
+            /** @description The network volumes the account holds now. */
+            network_volumes: number;
+            /** @description The compute data terms. Accept them in the DEVUP AI dashboard. */
+            consent: {
+                accepted: boolean;
+                /** @description The version accepted, or null. */
+                version: string | null;
+                /** @description The countries (ISO 3166-1 alpha-2 codes) the accepted terms cover. */
+                countries: string[];
+            };
+            /** @description Whether the first top-up is done. */
+            top_up_ready: boolean;
+            /** @description Whether new instances and network volumes are not available on the account. */
+            access_restricted: boolean;
+            /** @description The account balance, in DZD. */
+            balance_dzd: number;
+            /** @description Whether an SSH public key is saved in the account settings. */
+            ssh_key_set: boolean;
+        };
+        /** @description The period the answer covers, in Unix seconds. */
+        ComputeUsageRange: {
+            start_at: number;
+            end_at: number;
+        };
+        ComputeUsageSums: {
+            /** @description GPU instance charges, in DZD with 6 decimals. */
+            gpu_dzd: string;
+            /** @description CPU instance charges, in DZD with 6 decimals. */
+            cpu_dzd: string;
+            /** @description Network volume charges, in DZD with 6 decimals. */
+            volume_dzd: string;
+            /** @description Credits, in DZD with 6 decimals. */
+            credits_dzd: string;
+            /** @description The charges less the credits, in DZD with 6 decimals. */
+            total_dzd: string;
+            gpu_running_seconds: number;
+            cpu_running_seconds: number;
+            stopped_seconds: number;
+        };
+        ComputeUsageTotals: {
+            /** @enum {string} */
+            object: "compute.usage_totals";
+            /** @enum {string} */
+            granularity: "day" | "month";
+            range: components["schemas"]["ComputeUsageRange"];
+            buckets: ({
+                /** @description The day (`YYYY-MM-DD`) or the month (`YYYY-MM`), in UTC. */
+                date: string;
+            } & components["schemas"]["ComputeUsageSums"])[];
+            totals: components["schemas"]["ComputeUsageSums"];
+        };
+        /** @description `pending`: starting. `running`: started and billed at the running price. `stopping`: a stopped CPU instance shutting down (shown by `GET /v1/compute/instances/{id}` only). `stopped`: billed at the stopped price. `terminating`, `terminated`: ending, ended. The last value: the instance could not start; it is not billed. */
+        ComputeInstanceStatus: ("pending" | "running" | "stopping" | "stopped" | "terminating" | "terminated") | "failed";
+        ComputeInstanceStatusFilter: ("pending" | "running" | "stopped" | "terminating" | "terminated") | "failed";
+        ComputeInstance: {
+            id: components["schemas"]["ComputeInstanceId"];
+            /** @enum {string} */
+            object: "compute.instance";
+            /** @enum {string} */
+            type: "gpu" | "cpu";
+            name: string;
+            status: components["schemas"]["ComputeInstanceStatus"];
+            /** @description GPU instances only; null on CPU instances. */
+            gpu_type: string | null;
+            /** @description GPU instances only; null on CPU instances. */
+            gpu_count: number | null;
+            /** @description CPU instances only; null on GPU instances. */
+            cpu_type: string | null;
+            /** @description CPU instances only; null on GPU instances. */
+            vcpu_count: number | null;
+            /** @description The memory of a CPU instance, in GB; null on GPU instances. */
+            memory_gb: number | null;
+            container_disk_gb: number;
+            volume_disk_gb: number;
+            /** @description The attached network volume, or null. */
+            network_volume: components["schemas"]["ComputeVolumeId"] | null;
+            /** @description Where the instance is placed, once it is known. */
+            region: {
+                id: components["schemas"]["ComputeRegionId"];
+                name: string;
+                country: string;
+            } | null;
+            template: {
+                id: string | null;
+                name: string;
+                /** @description The model the template started, when it takes one. */
+                model: string | null;
+            } | null;
+            access: {
+                ssh: boolean;
+                jupyter: boolean;
+                web: boolean;
+            };
+            /** @description The kind of sign-in credential the instance has, or null. Read the credential itself with `GET /v1/compute/instances/{id}/credentials`. */
+            credential: {
+                /** @enum {string} */
+                kind: "jupyter" | "api_key" | "admin_password";
+            } | null;
+            /** @description How to reach the instance. Sent while it is `running`; null otherwise. */
+            connection: {
+                ssh: {
+                    host: string;
+                    port: number;
+                    /** @enum {string} */
+                    user: "root";
+                } | null;
+                ports: {
+                    ip: string;
+                    private_port: number;
+                    public_port: number;
+                    /** @enum {string} */
+                    protocol: "tcp";
+                    /** @enum {boolean} */
+                    is_public: true;
+                }[];
+            } | null;
+            /** @description The instance's web page while it is `running`; null otherwise. It opens in a browser signed in to the DEVUP AI dashboard. */
+            web_url: string | null;
+            /** @description The instance's endpoint address. Present only while it is `running` and has one. */
+            endpoint_url?: string;
+            /** @description Whether the web page answers now. */
+            web_ready: boolean;
+            /** @description The instance's prices, in DZD with at most 6 decimals. The compute part is fixed when the instance is created; the disk part follows the current rates. */
+            price: {
+                compute_per_hour_dzd: number;
+                running_per_hour_dzd: number;
+                stopped_per_hour_dzd: number;
+                /** @description Whether the stopped price is a minimum above the price of the disks alone. */
+                stopped_minimum_applies: boolean;
+            };
+            /** @description Whether a Hugging Face token was sent at creation; null when the template takes none. */
+            hf_token_set: boolean | null;
+            /** @description Unix seconds. */
+            created_at: number;
+            /** @description Unix seconds, or null before the first start. */
+            started_at: number | null;
+            /** @description Unix seconds, or null while the instance has not ended. */
+            ended_at: number | null;
+        };
+        ComputeInstanceList: components["schemas"]["ComputeListBase"] & {
+            data: components["schemas"]["ComputeInstance"][];
+        };
+        /** @description The created instance, with its sign-in credential. `credential.secret` is absent when the secret cannot be read now; read it later with `GET /v1/compute/instances/{id}/credentials`. */
+        ComputeCreatedInstance: components["schemas"]["ComputeInstance"] & {
+            credential?: {
+                /** @enum {string} */
+                kind: "jupyter" | "api_key" | "admin_password";
+                /** @description The login name, when the kind has one. */
+                login: string | null;
+                /** @description The secret. Store it safely. */
+                secret?: string;
+            } | null;
+        };
+        ComputeInstanceCredential: {
+            /** @enum {string} */
+            object: "compute.instance_credential";
+            instance_id: components["schemas"]["ComputeInstanceId"];
+            /** @enum {string} */
+            kind: "jupyter" | "api_key" | "admin_password";
+            /** @description The login name, when the kind has one. */
+            login: string | null;
+            secret: string;
+        };
+        ComputeInstanceCreateRequest: components["schemas"]["ComputeGpuInstanceCreateRequest"] | components["schemas"]["ComputeCpuInstanceCreateRequest"];
+        /** @description A name for the instance: printable ASCII without `"`, `\`, `{`, `}`, `(` or `)`, and no space at either end. */
+        ComputeInstanceName: string;
+        ComputeGpuInstanceCreateRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "gpu";
+            name?: components["schemas"]["ComputeInstanceName"];
+            gpu_type: components["schemas"]["ComputeTypeId"];
+            /**
+             * @description At most the type's `max_gpu_count`, and one of the template's `gpu_counts` when it lists them.
+             * @default 1
+             */
+            gpu_count?: number;
+            /** @description A GPU template id from `GET /v1/compute/templates`. */
+            template: string;
+            /** @description Values for the template's `inputs`. Send only the inputs the template lists. */
+            template_inputs?: {
+                model?: string;
+                /** @description A secret. It is never returned by the API. */
+                hf_token?: string;
+            };
+            /** @description The container disk size, in GB. When omitted, the dashboard's default size applies. A size outside the accepted range answers 400 `validation_error`. */
+            container_disk_gb?: number;
+            /**
+             * @description The volume disk size, in GB. 0 for none; must be 0 when `network_volume` is set.
+             * @default 0
+             */
+            volume_disk_gb?: number;
+            network_volume?: components["schemas"]["ComputeVolumeId"];
+        };
+        ComputeCpuInstanceCreateRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "cpu";
+            name?: components["schemas"]["ComputeInstanceName"];
+            cpu_type: components["schemas"]["ComputeTypeId"];
+            /** @description One of the type's `sizes[].vcpu_count`. */
+            vcpu_count: number;
+            /** @description A CPU template id from `GET /v1/compute/templates?type=cpu`. */
+            template?: string;
+            /** @description The container disk size, in GB. When omitted, the dashboard's default size applies. A size outside the accepted range answers 400 `validation_error`. */
+            container_disk_gb?: number;
+            network_volume?: components["schemas"]["ComputeVolumeId"];
+        };
+        ComputeCharge: {
+            id: components["schemas"]["ComputeChargeId"];
+            /** @enum {string} */
+            object: "compute.usage_charge";
+            /** @enum {string} */
+            type: "charge" | "credit";
+            /**
+             * @description The status the line charges, or null on a credit.
+             * @enum {string|null}
+             */
+            billed_status: "running" | "stopped" | null;
+            /** @description Unix seconds. */
+            period_start_at: number | null;
+            /** @description Unix seconds. */
+            period_end_at: number | null;
+            seconds: number | null;
+            /** @description The amount of the line, in DZD with 6 decimals. */
+            amount_dzd: string;
+            /** @description The compute part, in DZD with 6 decimals. */
+            compute_dzd: string | null;
+            /** @description The disk part, in DZD with 6 decimals. */
+            disk_dzd: string | null;
+            /** @description Whether the stopped minimum set this line's amount. */
+            stopped_minimum_applied: boolean | null;
+            rates: {
+                /** @description The compute price per hour the line used, in DZD with 6 decimals. */
+                compute_per_hour_dzd: string | null;
+                container_disk_gb: number | null;
+                volume_disk_gb: number | null;
+            };
+            /** @description What made the line. */
+            trigger: string;
+        };
+        ComputeChargeList: components["schemas"]["ComputeListBase"] & {
+            data: components["schemas"]["ComputeCharge"][];
+            range: components["schemas"]["ComputeUsageRange"];
+        };
+        ComputeLoadValue: {
+            avg: number | null;
+            max: number | null;
+        };
+        ComputeLoadSeries: {
+            /** @enum {string} */
+            object: "compute.load_series";
+            instance_id: components["schemas"]["ComputeInstanceId"];
+            /** @enum {string} */
+            resolution: "5m" | "1h";
+            gpu_count: number;
+            points: {
+                /** @description Unix seconds at the start of the step. */
+                at: number;
+                cpu: components["schemas"]["ComputeLoadValue"];
+                memory: components["schemas"]["ComputeLoadValue"];
+                /** @description One entry per GPU. */
+                gpus: {
+                    util: components["schemas"]["ComputeLoadValue"];
+                    memory: components["schemas"]["ComputeLoadValue"];
+                }[];
+                /** @description The samples the step holds. */
+                samples: number;
+            }[];
+            range: components["schemas"]["ComputeUsageRange"];
+            /** @description Unix seconds of the first sample kept for the instance, or null. */
+            samples_since_at: number | null;
+        };
+        ComputeVolume: {
+            id: components["schemas"]["ComputeVolumeId"];
+            /** @enum {string} */
+            object: "compute.volume";
+            name: string;
+            size_gb: number;
+            /** @enum {string} */
+            type: "standard" | "high_performance";
+            region: {
+                id: components["schemas"]["ComputeRegionId"];
+                name: string;
+                country: string;
+            } | null;
+            /** @description The price of the volume per month, in DZD with at most 6 decimals. */
+            price_per_month_dzd: number;
+            /** @description The price of the volume per hour, in DZD with at most 6 decimals. */
+            price_per_hour_dzd: number | null;
+            /** @description Whether an instance uses the volume. */
+            in_use: boolean;
+            /** @description Unix seconds. */
+            created_at: number;
+        };
+        ComputeVolumeList: components["schemas"]["ComputeListBase"] & {
+            data: components["schemas"]["ComputeVolume"][];
+        };
+        ComputeVolumeCreateRequest: {
+            /** @description Not only spaces, and no control characters. Sent as given. */
+            name: string;
+            /** @description The size in GB. A size outside the accepted range answers 400 `validation_error` with the range. */
+            size_gb: number;
+            region: components["schemas"]["ComputeRegionId"];
+            /**
+             * @description One of the region's `volume_types`.
+             * @default standard
+             * @enum {string}
+             */
+            volume_type?: "standard" | "high_performance";
+        };
+        ComputeVolumeDeleted: {
+            id: components["schemas"]["ComputeVolumeId"];
+            /** @enum {string} */
+            object: "compute.volume";
+            /** @enum {boolean} */
+            deleted: true;
+        };
     };
     responses: {
         /** @description Invalid request body or parameters. */
@@ -2527,8 +3535,195 @@ export interface components {
                 "application/json": components["schemas"]["ErrorResponse"];
             };
         };
+        /** @description No API key was sent (`missing_api_key`), or the compute API key is not valid or is switched off (`invalid_api_key`). */
+        ComputeUnauthorized: {
+            headers: {
+                "x-request-id": components["headers"]["ComputeRequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description `compute_key_required`: the key is not a compute API key (a model API key, for example). `compute_scope_insufficient`: the key does not have the access this endpoint needs; the message names the access level and the area. `account_suspended`: the account is suspended. */
+        ComputeForbidden: {
+            headers: {
+                "x-request-id": components["headers"]["ComputeRequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description `compute_key_required`: the key is not a compute API key. `compute_scope_insufficient`: the key does not have the access this endpoint needs; the message names the access level and the area. `account_suspended`: the account is suspended. `forbidden_origin`: the request carries a cookie; call the compute API from a server, with a compute API key and no cookies. */
+        ComputeForbiddenWrite: {
+            headers: {
+                "x-request-id": components["headers"]["ComputeRequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description A rate limit is reached. Each compute endpoint belongs to a rate class whose current state is in the `X-RateLimit-*` headers of every answer. A limit per network address also applies before the key is checked; its 429 carries its own `X-RateLimit-*` headers. Wait for `Retry-After`, then send the request again; see https://docs.devupai.com/docs/compute/api/idempotency-and-retries. */
+        ComputeRateLimited: {
+            headers: {
+                "x-request-id": components["headers"]["ComputeRequestId"];
+                "Retry-After": components["headers"]["ComputeRetryAfter"];
+                "retry-after-ms": components["headers"]["ComputeRetryAfterMs"];
+                "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description The request could not be completed. Try again later, or contact support with the `x-request-id`. */
+        ComputeInternalError: {
+            headers: {
+                "x-request-id": components["headers"]["ComputeRequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Compute is temporarily unavailable. Try again later. */
+        ComputeTemporarilyUnavailable: {
+            headers: {
+                "x-request-id": components["headers"]["ComputeRequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Requests of this kind are paused for a few seconds. Send the request again after the delay in `Retry-After`. */
+        ComputeServiceUnavailable: {
+            headers: {
+                "x-request-id": components["headers"]["ComputeRequestId"];
+                "Retry-After": components["headers"]["ComputeRetryAfter"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description `compute_temporarily_unavailable` or `service_unavailable`: the action cannot be made right now. Try again later (after `Retry-After` when the answer carries it). */
+        ComputeActionUnavailable: {
+            headers: {
+                "x-request-id": components["headers"]["ComputeRequestId"];
+                "Retry-After": components["headers"]["ComputeRetryAfter"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description `compute_usage_unavailable`, with the message "Compute usage is not available right now. Try again shortly.": compute usage cannot be read right now; try again shortly. `service_unavailable`: requests of this kind are paused for a few seconds; send the request again after `Retry-After`. */
+        ComputeUsageUnavailable: {
+            headers: {
+                "x-request-id": components["headers"]["ComputeRequestId"];
+                "Retry-After": components["headers"]["ComputeRetryAfter"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description The instance id is not valid. Instance ids start with `gpu_` or `cpu_`. */
+        ComputeInvalidInstanceId: {
+            headers: {
+                "x-request-id": components["headers"]["ComputeRequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description The network volume id is not valid. Network volume ids start with `vol_`. */
+        ComputeInvalidVolumeId: {
+            headers: {
+                "x-request-id": components["headers"]["ComputeRequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description The instance is not one of yours. An unknown id and another account's id answer the same. */
+        ComputeInstanceNotFound: {
+            headers: {
+                "x-request-id": components["headers"]["ComputeRequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description The network volume is not one of yours. An unknown id and another account's id answer the same. */
+        ComputeVolumeNotFound: {
+            headers: {
+                "x-request-id": components["headers"]["ComputeRequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description The instance's status does not allow this action. Retrieve the instance, then act on its current status. */
+        ComputeInvalidInstanceState: {
+            headers: {
+                "x-request-id": components["headers"]["ComputeRequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description The request body is larger than the accepted size. Nothing is created. */
+        ComputePayloadTooLarge: {
+            headers: {
+                "x-request-id": components["headers"]["ComputeRequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description This `Idempotency-Key` was already used with a different request body. Use a new key for a new request. This answer carries the `X-RateLimit-*` headers of the `read` class. */
+        ComputeIdempotencyKeyReused: {
+            headers: {
+                "x-request-id": components["headers"]["ComputeRequestId"];
+                "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
     };
-    parameters: never;
+    parameters: {
+        /**
+         * @description A value you choose for this create: 1 to 128 letters, digits, `_` or `-`. Use a new value for each new instance or volume, and the same value when you send the same request again after an answer that did not reach you. A missing or malformed value answers 400 `idempotency_key_required`.
+         * @example REPLACE-WITH-A-NEW-UUID-PER-CREATE
+         */
+        ComputeIdempotencyKey: string;
+        /** @description The instance id, as returned by the create or the list. */
+        ComputeInstanceIdPath: components["schemas"]["ComputeInstanceId"];
+        /** @description The network volume id, as returned by the create or the list. */
+        ComputeVolumeIdPath: components["schemas"]["ComputeVolumeId"];
+        /** @description The number of items of one page. */
+        ComputeLimit: number;
+        /** @description The start of the period, as a Unix time in seconds. Send it with `end_time`. */
+        ComputeStartTime: string;
+        /** @description The end of the period, as a Unix time in seconds. Send it with `start_time`. */
+        ComputeEndTime: string;
+    };
     requestBodies: never;
     headers: {
         /** @description DEVUP's unique identifier for this request, generated by DEVUP (it starts with `req_`). Returned on every response, success or error, from every `/v1` endpoint and from the Messages-compatible endpoint. The dashboard shows the same ID for billed requests; quote it when you contact support. Readable from browsers (listed in `Access-Control-Expose-Headers`). Not returned by `/health`. */
@@ -2549,6 +3744,22 @@ export interface components {
         XRateLimitRemainingTokens: number;
         /** @description Unix timestamp in milliseconds when the current tokens-per-minute window resets. Present only when the account has a tokens-per-minute limit. Readable from browsers (listed in `Access-Control-Expose-Headers`). */
         XRateLimitResetTokens: number;
+        /** @description DEVUP's unique identifier for this request (it starts with `req_`). Returned on every compute API answer, success or error. Quote it when you contact support. */
+        ComputeRequestId: string;
+        /** @description `true` when this answer is the stored answer of an earlier request with the same `Idempotency-Key` and the same body. Absent on a first answer. */
+        ComputeIdempotentReplayed: "true";
+        /** @description The number of requests of this endpoint's rate class allowed for your account in the current window. The classes and how to pace retries are described at https://docs.devupai.com/docs/compute/api/idempotency-and-retries. */
+        ComputeRateLimitLimit: number;
+        /** @description The requests of this endpoint's rate class left for your account in the current window. */
+        ComputeRateLimitRemaining: number;
+        /** @description Unix time in milliseconds when the current window of this endpoint's rate class resets. */
+        ComputeRateLimitReset: number;
+        /** @description Seconds to wait before you send the request again. */
+        ComputeRetryAfter: number;
+        /** @description Milliseconds to wait before you send the request again. */
+        ComputeRetryAfterMs: number;
+        /** @description Always `no-store`: do not cache or store this answer. Every compute API answer carries it; on a credential it matters most. */
+        ComputeCacheControl: "no-store";
     };
     pathItems: never;
 }
@@ -4393,6 +5604,1080 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    listComputeGpuTypes: {
+        parameters: {
+            query?: {
+                /** @description `unavailable` also lists the types that are not offered now. A comma-separated list or a repeated parameter is accepted; any other value answers 400 `validation_error`. */
+                include?: "unavailable";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The GPU types. */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeGpuTypeList"];
+                };
+            };
+            /** @description The `include` value is not accepted. */
+            400: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["ComputeUnauthorized"];
+            403: components["responses"]["ComputeForbidden"];
+            429: components["responses"]["ComputeRateLimited"];
+            500: components["responses"]["ComputeInternalError"];
+            503: components["responses"]["ComputeTemporarilyUnavailable"];
+        };
+    };
+    listComputeCpuTypes: {
+        parameters: {
+            query?: {
+                /** @description `unavailable` also lists the types that are not offered now. A comma-separated list or a repeated parameter is accepted; any other value answers 400 `validation_error`. */
+                include?: "unavailable";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CPU types. */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeCpuTypeList"];
+                };
+            };
+            /** @description The `include` value is not accepted. */
+            400: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["ComputeUnauthorized"];
+            403: components["responses"]["ComputeForbidden"];
+            429: components["responses"]["ComputeRateLimited"];
+            500: components["responses"]["ComputeInternalError"];
+            503: components["responses"]["ComputeTemporarilyUnavailable"];
+        };
+    };
+    listComputeRegions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The regions. */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeRegionList"];
+                };
+            };
+            401: components["responses"]["ComputeUnauthorized"];
+            403: components["responses"]["ComputeForbidden"];
+            429: components["responses"]["ComputeRateLimited"];
+            500: components["responses"]["ComputeInternalError"];
+            503: components["responses"]["ComputeTemporarilyUnavailable"];
+        };
+    };
+    listComputeTemplates: {
+        parameters: {
+            query?: {
+                /** @description `gpu` (the default) or `cpu`. */
+                type?: "gpu" | "cpu";
+                /** @description A GPU type id from `GET /v1/compute/gpu-types`. Accepted with `type=gpu` only. A type that is not listed answers 400 `invalid_gpu`. */
+                gpu_type?: components["schemas"]["ComputeTypeId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The templates. */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeTemplateList"];
+                };
+            };
+            /** @description A query parameter is not accepted (`validation_error`), or the GPU type is not listed (`invalid_gpu`). */
+            400: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["ComputeUnauthorized"];
+            403: components["responses"]["ComputeForbidden"];
+            429: components["responses"]["ComputeRateLimited"];
+            500: components["responses"]["ComputeInternalError"];
+            503: components["responses"]["ComputeTemporarilyUnavailable"];
+        };
+    };
+    createComputeQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComputeQuoteRequest"];
+            };
+        };
+        responses: {
+            /** @description The quote. */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeQuote"];
+                };
+            };
+            /** @description The body is not accepted, or the configuration is not offered now (`validation_error`), or the GPU type is not listed (`invalid_gpu`). */
+            400: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["ComputeUnauthorized"];
+            403: components["responses"]["ComputeForbiddenWrite"];
+            413: components["responses"]["ComputePayloadTooLarge"];
+            429: components["responses"]["ComputeRateLimited"];
+            500: components["responses"]["ComputeInternalError"];
+            503: components["responses"]["ComputeTemporarilyUnavailable"];
+        };
+    };
+    getComputeLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The limits and readiness of the account. */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeLimits"];
+                };
+            };
+            401: components["responses"]["ComputeUnauthorized"];
+            403: components["responses"]["ComputeForbidden"];
+            429: components["responses"]["ComputeRateLimited"];
+            500: components["responses"]["ComputeInternalError"];
+            503: components["responses"]["ComputeTemporarilyUnavailable"];
+        };
+    };
+    getComputeUsage: {
+        parameters: {
+            query?: {
+                /** @description The start of the period, as a Unix time in seconds. Send it with `end_time`. */
+                start_time?: components["parameters"]["ComputeStartTime"];
+                /** @description The end of the period, as a Unix time in seconds. Send it with `start_time`. */
+                end_time?: components["parameters"]["ComputeEndTime"];
+                /** @description `day` or `month`. */
+                granularity?: "day" | "month";
+                /** @description `gpu`, `cpu`, `volume` or `all`. */
+                type?: "gpu" | "cpu" | "volume" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The usage totals. */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeUsageTotals"];
+                };
+            };
+            /** @description A query parameter is not accepted (`validation_error`), or the period is not valid (`invalid_date_range`). */
+            400: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["ComputeUnauthorized"];
+            403: components["responses"]["ComputeForbidden"];
+            429: components["responses"]["ComputeRateLimited"];
+            500: components["responses"]["ComputeInternalError"];
+            503: components["responses"]["ComputeUsageUnavailable"];
+        };
+    };
+    listComputeInstances: {
+        parameters: {
+            query?: {
+                /** @description The number of items of one page. */
+                limit?: components["parameters"]["ComputeLimit"];
+                /** @description An instance id. Returns the instances older than it. Not with `before`. */
+                after?: components["schemas"]["ComputeInstanceId"];
+                /** @description An instance id. Returns the instances newer than it. Not with `after`. */
+                before?: components["schemas"]["ComputeInstanceId"];
+                /** @description `gpu` or `cpu`. */
+                type?: "gpu" | "cpu";
+                /** @description One instance status. `stopping` is not a filter: an instance that is stopping is listed as `stopped`. */
+                status?: components["schemas"]["ComputeInstanceStatusFilter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of instances. */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeInstanceList"];
+                };
+            };
+            /** @description A query parameter is not accepted (`validation_error`), or the cursor is not an instance of this list (`invalid_cursor`). */
+            400: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["ComputeUnauthorized"];
+            403: components["responses"]["ComputeForbidden"];
+            429: components["responses"]["ComputeRateLimited"];
+            500: components["responses"]["ComputeInternalError"];
+        };
+    };
+    createComputeInstance: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description A value you choose for this create: 1 to 128 letters, digits, `_` or `-`. Use a new value for each new instance or volume, and the same value when you send the same request again after an answer that did not reach you. A missing or malformed value answers 400 `idempotency_key_required`.
+                 * @example REPLACE-WITH-A-NEW-UUID-PER-CREATE
+                 */
+                "Idempotency-Key": components["parameters"]["ComputeIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComputeInstanceCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description The instance was created, or this is the replayed answer of an earlier request with the same `Idempotency-Key` (`Idempotent-Replayed: true`). A replayed answer carries the `X-RateLimit-*` headers of the `read` class. */
+            201: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "Idempotent-Replayed": components["headers"]["ComputeIdempotentReplayed"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeCreatedInstance"];
+                };
+            };
+            /** @description The request is not accepted. Fix it before you send it again. */
+            400: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["ComputeUnauthorized"];
+            /** @description The account cannot start compute now: the first top-up is not done (`compute_top_up_required`), or the balance does not cover one hour of this configuration (`insufficient_balance`). Add funds, then send the request again. */
+            402: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The key or the account cannot create this instance. Besides the key refusals: `compute_consent_required` when the compute data terms are not accepted, or do not cover the country where the instance would be placed (accept them in the DEVUP AI dashboard, then send the same request again); `compute_access_restricted` when new compute is not available on the account; `compute_instance_limit_reached` when the account has reached its limit of live instances; `forbidden_origin` when the request carries a cookie (call the API from a server, without cookies). */
+            403: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The `network_volume` is not one of your network volumes. */
+            404: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `duplicate_request`: a request with this `Idempotency-Key` is still in progress; retry a moment later with the same key. `insufficient_capacity`: this configuration is not available right now. `instance_terminated`: the instance ended before it started; it is not billed. A `duplicate_request` answer carries the `X-RateLimit-*` headers of the `read` class. */
+            409: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            413: components["responses"]["ComputePayloadTooLarge"];
+            422: components["responses"]["ComputeIdempotencyKeyReused"];
+            /** @description `rate_limit_exceeded`: a rate limit is reached (see `ComputeRateLimited`). `concurrency_limit_exceeded`: another start for this account is in progress; try again in a moment. */
+            429: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "Retry-After": components["headers"]["ComputeRetryAfter"];
+                    "retry-after-ms": components["headers"]["ComputeRetryAfterMs"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request did not complete. Send it again with the same `Idempotency-Key`: an instance it created is returned, never created twice. Or contact support with the request ID. */
+            500: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `compute_temporarily_unavailable` or `service_unavailable`: try again later. `out_of_stock`: this configuration is not available right now; try another type, or try again later. */
+            503: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "Retry-After": components["headers"]["ComputeRetryAfter"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getComputeInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance id, as returned by the create or the list. */
+                id: components["parameters"]["ComputeInstanceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The instance. */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeInstance"];
+                };
+            };
+            400: components["responses"]["ComputeInvalidInstanceId"];
+            401: components["responses"]["ComputeUnauthorized"];
+            403: components["responses"]["ComputeForbidden"];
+            404: components["responses"]["ComputeInstanceNotFound"];
+            429: components["responses"]["ComputeRateLimited"];
+            500: components["responses"]["ComputeInternalError"];
+        };
+    };
+    deleteComputeInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance id, as returned by the create or the list. */
+                id: components["parameters"]["ComputeInstanceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The instance after the request. */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeInstance"];
+                };
+            };
+            400: components["responses"]["ComputeInvalidInstanceId"];
+            401: components["responses"]["ComputeUnauthorized"];
+            403: components["responses"]["ComputeForbiddenWrite"];
+            404: components["responses"]["ComputeInstanceNotFound"];
+            409: components["responses"]["ComputeInvalidInstanceState"];
+            429: components["responses"]["ComputeRateLimited"];
+            /** @description The instance cannot be terminated right now and nothing was changed; try again shortly. Any other request that did not complete answers the general `internal_error` message. */
+            500: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            503: components["responses"]["ComputeActionUnavailable"];
+        };
+    };
+    stopComputeInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance id, as returned by the create or the list. */
+                id: components["parameters"]["ComputeInstanceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The instance after the request. */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeInstance"];
+                };
+            };
+            400: components["responses"]["ComputeInvalidInstanceId"];
+            401: components["responses"]["ComputeUnauthorized"];
+            403: components["responses"]["ComputeForbiddenWrite"];
+            404: components["responses"]["ComputeInstanceNotFound"];
+            409: components["responses"]["ComputeInvalidInstanceState"];
+            429: components["responses"]["ComputeRateLimited"];
+            500: components["responses"]["ComputeInternalError"];
+            503: components["responses"]["ComputeActionUnavailable"];
+        };
+    };
+    startComputeInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance id, as returned by the create or the list. */
+                id: components["parameters"]["ComputeInstanceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The instance after the request. */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeInstance"];
+                };
+            };
+            400: components["responses"]["ComputeInvalidInstanceId"];
+            401: components["responses"]["ComputeUnauthorized"];
+            /** @description The first top-up is not done (`compute_top_up_required`), or the balance does not cover one hour of this configuration (`insufficient_balance`). Add funds, then send the request again. */
+            402: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Besides the key refusals: `compute_consent_required` when the compute data terms are not accepted (accept them in the DEVUP AI dashboard, then send the request again); `compute_instance_limit_reached` when the account has reached its limit of live instances; `forbidden_origin` when the request carries a cookie. */
+            403: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            404: components["responses"]["ComputeInstanceNotFound"];
+            409: components["responses"]["ComputeInvalidInstanceState"];
+            /** @description `rate_limit_exceeded`: a rate limit is reached (see `ComputeRateLimited`). `concurrency_limit_exceeded`: another start for this account is in progress; try again in a moment. */
+            429: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "Retry-After": components["headers"]["ComputeRetryAfter"];
+                    "retry-after-ms": components["headers"]["ComputeRetryAfterMs"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            500: components["responses"]["ComputeInternalError"];
+            /** @description `compute_temporarily_unavailable` or `service_unavailable`: try again later. `out_of_stock`: the instance's type is not available right now; availability can change, so try again later. */
+            503: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "Retry-After": components["headers"]["ComputeRetryAfter"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getComputeInstanceCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance id, as returned by the create or the list. */
+                id: components["parameters"]["ComputeInstanceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The credential. */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "Cache-Control": components["headers"]["ComputeCacheControl"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "object": "compute.instance_credential",
+                     *       "instance_id": "gpu_cm5q2x7k80000abcd12ef34",
+                     *       "kind": "jupyter",
+                     *       "login": null,
+                     *       "secret": "<secret>"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ComputeInstanceCredential"];
+                };
+            };
+            400: components["responses"]["ComputeInvalidInstanceId"];
+            401: components["responses"]["ComputeUnauthorized"];
+            403: components["responses"]["ComputeForbidden"];
+            /** @description `not_found`: the instance is not one of yours. `credential_not_available`: the instance has no credential to show (it has ended, or it has none). */
+            404: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "Cache-Control": components["headers"]["ComputeCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            429: components["responses"]["ComputeRateLimited"];
+            500: components["responses"]["ComputeInternalError"];
+            503: components["responses"]["ComputeServiceUnavailable"];
+        };
+    };
+    listComputeInstanceCharges: {
+        parameters: {
+            query?: {
+                /** @description The start of the period, as a Unix time in seconds. Send it with `end_time`. */
+                start_time?: components["parameters"]["ComputeStartTime"];
+                /** @description The end of the period, as a Unix time in seconds. Send it with `start_time`. */
+                end_time?: components["parameters"]["ComputeEndTime"];
+                /** @description The number of items of one page. */
+                limit?: components["parameters"]["ComputeLimit"];
+                /** @description A charge id. Returns the lines after it. `before` is not accepted on this list. */
+                after?: components["schemas"]["ComputeChargeId"];
+            };
+            header?: never;
+            path: {
+                /** @description The instance id, as returned by the create or the list. */
+                id: components["parameters"]["ComputeInstanceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of charge lines. */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeChargeList"];
+                };
+            };
+            /** @description A query parameter or the instance id is not accepted (`validation_error`), the cursor is not a line of this instance (`invalid_cursor`), or the period is not valid (`invalid_date_range`). */
+            400: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["ComputeUnauthorized"];
+            403: components["responses"]["ComputeForbidden"];
+            404: components["responses"]["ComputeInstanceNotFound"];
+            429: components["responses"]["ComputeRateLimited"];
+            500: components["responses"]["ComputeInternalError"];
+            503: components["responses"]["ComputeUsageUnavailable"];
+        };
+    };
+    getComputeInstanceLoad: {
+        parameters: {
+            query?: {
+                /** @description The start of the period, as a Unix time in seconds. Send it with `end_time`. */
+                start_time?: components["parameters"]["ComputeStartTime"];
+                /** @description The end of the period, as a Unix time in seconds. Send it with `start_time`. */
+                end_time?: components["parameters"]["ComputeEndTime"];
+                /** @description `auto`, `5m` or `1h`. `auto` picks the step from the period. */
+                resolution?: "auto" | "5m" | "1h";
+            };
+            header?: never;
+            path: {
+                /** @description The instance id, as returned by the create or the list. */
+                id: components["parameters"]["ComputeInstanceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The load series. */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeLoadSeries"];
+                };
+            };
+            /** @description A query parameter or the instance id is not accepted (`validation_error`), or the period is not valid (`invalid_date_range`). */
+            400: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["ComputeUnauthorized"];
+            403: components["responses"]["ComputeForbidden"];
+            404: components["responses"]["ComputeInstanceNotFound"];
+            429: components["responses"]["ComputeRateLimited"];
+            500: components["responses"]["ComputeInternalError"];
+            503: components["responses"]["ComputeUsageUnavailable"];
+        };
+    };
+    listComputeVolumes: {
+        parameters: {
+            query?: {
+                /** @description The number of items of one page. */
+                limit?: components["parameters"]["ComputeLimit"];
+                /** @description A network volume id. Returns the volumes older than it. Not with `before`. */
+                after?: components["schemas"]["ComputeVolumeId"];
+                /** @description A network volume id. Returns the volumes newer than it. Not with `after`. */
+                before?: components["schemas"]["ComputeVolumeId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of network volumes. */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeVolumeList"];
+                };
+            };
+            /** @description A query parameter is not accepted (`validation_error`), or the cursor is not a volume of this list (`invalid_cursor`). */
+            400: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["ComputeUnauthorized"];
+            403: components["responses"]["ComputeForbidden"];
+            429: components["responses"]["ComputeRateLimited"];
+            500: components["responses"]["ComputeInternalError"];
+        };
+    };
+    createComputeVolume: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description A value you choose for this create: 1 to 128 letters, digits, `_` or `-`. Use a new value for each new instance or volume, and the same value when you send the same request again after an answer that did not reach you. A missing or malformed value answers 400 `idempotency_key_required`.
+                 * @example REPLACE-WITH-A-NEW-UUID-PER-CREATE
+                 */
+                "Idempotency-Key": components["parameters"]["ComputeIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "datasets",
+                 *       "size_gb": "<volume size in GB>",
+                 *       "region": "<region id from /v1/compute/regions>",
+                 *       "volume_type": "standard"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ComputeVolumeCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description The network volume was created, or this is the replayed answer of an earlier request with the same `Idempotency-Key` (`Idempotent-Replayed: true`). A replayed answer carries the `X-RateLimit-*` headers of the `read` class. */
+            201: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "Idempotent-Replayed": components["headers"]["ComputeIdempotentReplayed"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeVolume"];
+                };
+            };
+            /** @description The request is not accepted (`idempotency_key_required`, `validation_error`, including a region or volume type that cannot be used). Fix it before you send it again. */
+            400: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["ComputeUnauthorized"];
+            /** @description The first top-up is not done (`compute_top_up_required`), or the balance is not enough to create this volume (`insufficient_balance`). Add funds, then send the request again. */
+            402: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Besides the key refusals: `compute_consent_required` when the compute data terms are not accepted, or do not cover the region's country (accept them in the DEVUP AI dashboard, then send the same request again); `compute_access_restricted` when new compute is not available on the account; `compute_volume_limit_reached` when the account has reached its network volume limit; `forbidden_origin` when the request carries a cookie. */
+            403: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `duplicate_request`: a request with this `Idempotency-Key` is still in progress; retry a moment later with the same key. This answer carries the `X-RateLimit-*` headers of the `read` class. */
+            409: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            413: components["responses"]["ComputePayloadTooLarge"];
+            422: components["responses"]["ComputeIdempotencyKeyReused"];
+            /** @description `rate_limit_exceeded`: a rate limit is reached (see `ComputeRateLimited`). `concurrency_limit_exceeded`: another start for this account is in progress; try again in a moment. */
+            429: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "Retry-After": components["headers"]["ComputeRetryAfter"];
+                    "retry-after-ms": components["headers"]["ComputeRetryAfterMs"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            500: components["responses"]["ComputeInternalError"];
+            /** @description `compute_temporarily_unavailable` or `service_unavailable`: try again later. */
+            503: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "Retry-After": components["headers"]["ComputeRetryAfter"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getComputeVolume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The network volume id, as returned by the create or the list. */
+                id: components["parameters"]["ComputeVolumeIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The network volume. */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeVolume"];
+                };
+            };
+            400: components["responses"]["ComputeInvalidVolumeId"];
+            401: components["responses"]["ComputeUnauthorized"];
+            403: components["responses"]["ComputeForbidden"];
+            404: components["responses"]["ComputeVolumeNotFound"];
+            429: components["responses"]["ComputeRateLimited"];
+            500: components["responses"]["ComputeInternalError"];
+        };
+    };
+    deleteComputeVolume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The network volume id, as returned by the create or the list. */
+                id: components["parameters"]["ComputeVolumeIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The network volume was deleted. */
+            200: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    "x-client-request-id": components["headers"]["XClientRequestId"];
+                    "X-RateLimit-Limit": components["headers"]["ComputeRateLimitLimit"];
+                    "X-RateLimit-Remaining": components["headers"]["ComputeRateLimitRemaining"];
+                    "X-RateLimit-Reset": components["headers"]["ComputeRateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "vol_3b1f7c2e-8d4a-4f6b-9e2a-5c7d1e0f9a8b",
+                     *       "object": "compute.volume",
+                     *       "deleted": true
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ComputeVolumeDeleted"];
+                };
+            };
+            400: components["responses"]["ComputeInvalidVolumeId"];
+            401: components["responses"]["ComputeUnauthorized"];
+            403: components["responses"]["ComputeForbiddenWrite"];
+            404: components["responses"]["ComputeVolumeNotFound"];
+            /** @description The network volume is used by an instance. Terminate the instance, then delete the volume. */
+            409: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            429: components["responses"]["ComputeRateLimited"];
+            500: components["responses"]["ComputeInternalError"];
+            /** @description The network volume cannot be deleted right now. It is kept as it is; try again shortly. */
+            503: {
+                headers: {
+                    "x-request-id": components["headers"]["ComputeRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

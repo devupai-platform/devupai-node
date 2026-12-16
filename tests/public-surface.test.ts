@@ -146,6 +146,11 @@ const ALLOWED_TEXT: AllowedText[] = [
     { text: "The code `server_configuration_error`", files: SCHEMA_FILE, why: "spec InternalError response description documenting the 500 code" },
     { text: "https://docs.devupai.com/docs/errors#error-server_configuration_error", files: SCHEMA_FILE, why: "spec InternalError docs anchor URL" },
     { text: "Cache-Control", why: "HTTP header name" },
+    // The Compute API part of the vendored spec (1.10.0).
+    { text: "the catalog lists, which hold every item on one page", files: SCHEMA_FILE, why: "plain English verb in the spec's compute list text (has_more), not a billing term" },
+    { text: "The most network volumes the account can hold", files: SCHEMA_FILE, why: "plain English verb in the spec's compute limits text (max_network_volumes), not a billing term" },
+    { text: "do not cache or store this answer", files: SCHEMA_FILE, why: "spec text of the Cache-Control: no-store header of every compute answer" },
+    { text: "ComputeCacheControl", files: SCHEMA_FILE, why: "spec component name of that Cache-Control header" },
     // The Vercel AI SDK integration (devupai/ai): package, file and identifier names it must use.
     { text: "@ai-sdk/provider", why: "npm package of the AI SDK model interfaces, a peer dependency (also matches its -utils package)" },
     { text: "src/provider", why: "source file and import path of the devupai/ai entry point" },

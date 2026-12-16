@@ -144,6 +144,12 @@ export class DevupAPIError extends Error {
     readonly headers: Record<string, string>;
     /** Underlying error, when there is one. */
     override readonly cause: unknown;
+    /**
+     * The `Idempotency-Key` of the compute create (`client.compute.instances.create`,
+     * `client.compute.volumes.create`) this error comes from: send the same create again with
+     * this key (`{ idempotencyKey }`) to retry it safely. Set only on errors of those creates.
+     */
+    declare readonly idempotencyKey?: string;
 
     constructor(
         status: number,
@@ -187,8 +193,22 @@ export class AuthenticationError extends DevupAPIError {
 }
 
 /**
+ * The SDK refused the call before sending it because the key it needs was not given
+ * (`status` is `0`, `code` is `missing_api_key`). `param` names the option to set: `apiKey`
+ * for a model method, `computeApiKey` (or the `DEVUP_COMPUTE_KEY` environment variable) for a
+ * compute method.
+ */
+export class MissingAPIKeyError extends AuthenticationError {
+    constructor(...args: ConstructorParameters<typeof DevupAPIError>) {
+        super(...args);
+        this.name = "MissingAPIKeyError";
+    }
+}
+
+/**
  * HTTP 402: the account balance (`code` `insufficient_balance`), or the budget of a scoped
- * credential (`budget_exhausted`), does not cover the request.
+ * credential (`budget_exhausted`), does not cover the request. On compute requests,
+ * `compute_top_up_required` means the first top-up of the account is not done yet.
  */
 export class PaymentRequiredError extends DevupAPIError {
     constructor(...args: ConstructorParameters<typeof DevupAPIError>) {
@@ -197,7 +217,12 @@ export class PaymentRequiredError extends DevupAPIError {
     }
 }
 
-/** HTTP 403: the API key is not permitted to perform this request. */
+/**
+ * HTTP 403: the API key is not permitted to perform this request. On compute requests, `code`
+ * names the reason, such as `compute_key_required` (a model API key was sent),
+ * `compute_scope_insufficient` (the compute API key lacks that access) or
+ * `compute_consent_required` (accept the compute data terms in the dashboard first).
+ */
 export class PermissionDeniedError extends DevupAPIError {
     constructor(...args: ConstructorParameters<typeof DevupAPIError>) {
         super(...args);
@@ -216,6 +241,11 @@ export class NotFoundError extends DevupAPIError {
 /**
  * HTTP 409: the outcome of this request is not confirmed yet (`request_outcome_pending`).
  * Do not send it again: contact support with `requestId`.
+ *
+ * On a compute create, `duplicate_request` means a create with the same `Idempotency-Key` is
+ * still in progress: wait, then send the same create again with the same key
+ * (`error.idempotencyKey`). The SDK never retries a 409 by itself. Other compute codes, such as
+ * `invalid_instance_state` or `network_volume_in_use`, name the state that refused the request.
  */
 export class ConflictError extends DevupAPIError {
     constructor(...args: ConstructorParameters<typeof DevupAPIError>) {

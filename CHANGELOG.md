@@ -3,6 +3,48 @@
 All notable changes to the `devupai` package are listed here. Earlier 3.x
 entries are in [docs/v3/CHANGELOG_V3.md](https://github.com/devupai-platform/devupai-node/blob/main/docs/v3/CHANGELOG_V3.md).
 
+## [4.5.0]
+
+No breaking changes. The SDK now drives DEVUP Compute from your code: GPU and
+CPU instances, network volumes, the catalog, quotes and account limits, with a
+compute API key and safe retries of every create. Upgrade with
+`npm install devupai@latest`.
+
+### Added
+
+- `client.compute`: `gpuTypes.list()`, `cpuTypes.list()`, `regions.list()`,
+  `templates.list()`, `quotes.create()`, `limits.retrieve()` and
+  `usage.retrieve()`; `instances.create()`, `list()`, `retrieve()`, `stop()`,
+  `start()` and `delete()`, with `instances.credentials.retrieve()`,
+  `instances.charges.list()` and `instances.load.retrieve()`; and
+  `volumes.create()`, `list()`, `retrieve()` and `delete()`. Server-side only.
+- The `computeApiKey` client option, or the `DEVUP_COMPUTE_KEY` environment
+  variable. The compute API key is sent only to the compute endpoints, and the
+  model API key is never sent to them.
+- Safe creates: `instances.create()` and `volumes.create()` send an
+  `Idempotency-Key` (a new UUID for each call, or your own `idempotencyKey`)
+  and the same key on every retry. `promise.idempotencyKey`,
+  `error.idempotencyKey` and `withResponse()` (`idempotencyKey`,
+  `idempotentReplayed`) give it back, so a create that timed out can be sent
+  again without starting a second instance or volume.
+- `console.log` and `util.inspect` show the client's API key and the `secret`
+  of an instance credential as `'***'`; the fields keep their real values.
+- `MissingAPIKeyError`, a subclass of `AuthenticationError`: the SDK refused a
+  call before sending it because the key it needs was not given.
+- The 34 compute error codes in `ERROR_CODES`, and the compute types
+  (`ComputeInstance`, `ComputeVolume`, `ComputeQuote` and the others).
+
+### Changed
+
+- `apiKey` is optional in the type: a client without it refuses model methods
+  locally with `MissingAPIKeyError`.
+
+### Docs
+
+- README: a Compute section (keys, quotes, safe retries, the credential,
+  lists, errors) and compute rows in the configuration and retries tables. The
+  bundled types follow API reference 1.10.0.
+
 ## [4.4.1]
 
 No breaking changes. Model objects now include the retirement schedule the

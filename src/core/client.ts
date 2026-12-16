@@ -3,6 +3,7 @@ import {
     APIConnectionError,
     APITimeoutError,
     DevupAPIError,
+    MissingAPIKeyError,
     makeAPIError,
     parseRateLimit,
     parseWarnings,
@@ -21,8 +22,21 @@ export interface DebugEvent {
 
 /** Options of the API client. */
 export interface ClientOptions {
-    /** Your DEVUP AI API key. */
-    apiKey: string;
+    /**
+     * Your DEVUP AI API key, sent to the model endpoints (chat, responses, embeddings and the
+     * others). A client built without it can still call `health.check()` and, with
+     * `computeApiKey`, the compute endpoints; a model method on such a client rejects with a
+     * `MissingAPIKeyError` before any request is sent.
+     */
+    apiKey?: string;
+    /**
+     * Your DEVUP AI compute API key, sent only to the compute endpoints (`client.compute.*`).
+     * When it is left out, the `DEVUP_COMPUTE_KEY` environment variable is read once, when the
+     * client is created (only where `process` exists). A blank value counts as no key. The two
+     * keys never stand in for each other: `apiKey` is never sent to a compute endpoint, and this
+     * key is never sent anywhere else.
+     */
+    computeApiKey?: string;
     /** Base URL of the API. Defaults to `https://api.devupai.com/v1`. A trailing `/` is removed. */
     baseURL?: string;
     /** Headers sent with every request. */
@@ -102,7 +116,7 @@ export function splitRequestOptions<T extends object>(params: T): {
 
 /** A request sent by {@link APIClient}. */
 export interface APIRequest {
-    method: "GET" | "POST";
+    method: "GET" | "POST" | "DELETE";
     /** Path appended to the base URL. Starts with `/`. */
     path?: string;
     /** Absolute URL, used instead of `path`. */
@@ -111,8 +125,13 @@ export interface APIRequest {
     query?: Record<string, string | undefined>;
     /** A value sent as JSON, or a `FormData` sent as is. */
     body?: unknown;
-    /** `true` sends `Authorization: Bearer <apiKey>`; `false` sends no `Authorization` header. */
-    auth: boolean;
+    /**
+     * `true` sends `Authorization: Bearer <apiKey>`; `"compute"` sends
+     * `Authorization: Bearer <computeApiKey>`; `false` sends no `Authorization` header.
+     * `"compute"` is accepted only with a `path` under `/compute/`, and a `path` under
+     * `/compute/` only with `"compute"`: any other pairing is refused before a request is sent.
+     */
+    auth: boolean | "compute";
     /**
      * Sent as the `If-None-Match` header (it wins over one given in `options.headers`).
      * When set, a `304 Not Modified` answer is a result, not an error: `json` resolves
@@ -390,13 +409,96 @@ function errorFromBody(status: number, text: string, headers: Headers): DevupAPI
     return makeAPIError(status, message, data, headers);
 }
 
+/** The environment variable read for the compute API key when `computeApiKey` is left out. */
+const COMPUTE_KEY_ENV = "DEVUP_COMPUTE_KEY";
+
+/** The message of the local refusal of a compute call made without a compute API key. */
+const MISSING_COMPUTE_KEY_MESSAGE =
+    "DEVUP AI compute API key is missing. Pass computeApiKey to new DevupAI() or set the DEVUP_COMPUTE_KEY environment variable.";
+
+/** The message of the local refusal of a model call on a client built without `apiKey`. */
+const MISSING_API_KEY_MESSAGE = "DEVUP AI API key is missing. Pass apiKey to new DevupAI().";
+
+/** The prefix of every path that takes the compute API key, and only it. */
+const COMPUTE_PATH_PREFIX = "/compute/";
+
+/** Shown in place of a key by `util.inspect` and `console.log`. */
+const MASK = "***";
+
+/**
+ * Reads `DEVUP_COMPUTE_KEY` from the environment. A runtime without `process`, or one that
+ * refuses the read, has no compute API key from the environment (never an error).
+ */
+function readComputeKeyEnv(): string | undefined {
+    if (typeof process === "undefined" || process === null) return undefined;
+    try {
+        const value: unknown = process.env?.[COMPUTE_KEY_ENV];
+        return typeof value === "string" ? value : undefined;
+    } catch {
+        // Some runtimes throw when the environment is not readable: the key then comes from the option only.
+        return undefined;
+    }
+}
+
+/** The compute API key, or why the key from the environment cannot be sent. */
+interface ResolvedComputeKey {
+    key: string | undefined;
+    /** Set when `DEVUP_COMPUTE_KEY` has a value that is not allowed in a header; compute calls are refused with it. */
+    problem: string | undefined;
+}
+
+/**
+ * `computeApiKey ?? DEVUP_COMPUTE_KEY`; a blank value counts as no key. A bad option throws at
+ * construction; a bad environment value only refuses the compute calls, so a client that never
+ * calls compute is built as before. No message ever contains the key.
+ */
+function resolveComputeKey(option: unknown): ResolvedComputeKey {
+    if (option !== undefined && option !== null && typeof option !== "string") {
+        throw new TypeError("computeApiKey must be a string.");
+    }
+    const fromOption = typeof option === "string";
+    const value = fromOption ? (option as string) : readComputeKeyEnv();
+    if (value === undefined || value.trim() === "") return { key: undefined, problem: undefined };
+    if (FORBIDDEN_HEADER_CHARS.test(value)) {
+        if (fromOption) throw new TypeError("computeApiKey contains characters that are not allowed in an HTTP header.");
+        return { key: undefined, problem: `${COMPUTE_KEY_ENV} contains characters that are not allowed in an HTTP header.` };
+    }
+    return { key: value, problem: undefined };
+}
+
 /**
  * Sends requests to the DEVUP AI API: headers, retries, timeouts, errors and
  * response parsing. Resource classes build on it.
  */
 export class APIClient {
+    static {
+        // `util.inspect` and `console.log` show the client with its API key masked. Defined on the
+        // prototype, not enumerable: `apiKey` itself stays readable as a field.
+        Object.defineProperty(APIClient.prototype, Symbol.for("nodejs.util.inspect.custom"), {
+            value: function inspectClient(
+                this: APIClient,
+                _depth: number,
+                options: unknown,
+                inspect?: (value: unknown, options?: unknown) => string
+            ): string {
+                const shown = {
+                    baseURL: this.baseURL,
+                    apiKey: this.apiKey === undefined ? undefined : MASK,
+                    maxRetries: this.maxRetries,
+                    timeout: this.timeout,
+                    streamIdleTimeout: this.streamIdleTimeout,
+                };
+                return `APIClient ${typeof inspect === "function" ? inspect(shown, options) : JSON.stringify(shown)}`;
+            },
+            enumerable: false,
+            writable: true,
+            configurable: true,
+        });
+    }
+
     readonly baseURL: string;
-    readonly apiKey: string;
+    /** The model API key as given, or `undefined` when the client was built without one. */
+    readonly apiKey: string | undefined;
     readonly maxRetries: number;
     readonly timeout: number;
     readonly streamIdleTimeout: number | undefined;
@@ -404,15 +506,22 @@ export class APIClient {
     readonly #headers: Record<string, string>;
     readonly #fetch: typeof fetch | undefined;
     readonly #onDebug: ((event: DebugEvent) => void) | undefined;
+    /** The compute API key: kept private, never shown by `util.inspect` or `JSON.stringify`. */
+    readonly #computeApiKey: string | undefined;
+    readonly #computeApiKeyProblem: string | undefined;
 
     constructor(options: ClientOptions) {
-        if (!isRecord(options)) {
+        // Checked as `unknown`: every option is optional, so the guard would otherwise narrow the type.
+        if (!isRecord(options as unknown)) {
             throw new TypeError("Client options are required.");
         }
         // An empty key stays allowed: `health.check()` sends no key. The message never contains the key.
         if (typeof options.apiKey === "string" && FORBIDDEN_HEADER_CHARS.test(options.apiKey)) {
             throw new TypeError("apiKey contains characters that are not allowed in an HTTP header.");
         }
+        const compute = resolveComputeKey(options.computeApiKey);
+        this.#computeApiKey = compute.key;
+        this.#computeApiKeyProblem = compute.problem;
         this.apiKey = options.apiKey;
         this.baseURL = (options.baseURL || DEFAULT_BASE_URL).replace(/\/+$/, "");
         this.maxRetries = normalizeMaxRetries(options.maxRetries, DEFAULT_MAX_RETRIES);
@@ -443,7 +552,28 @@ export class APIClient {
         return new APIPromise<Stream<T>>(this.#execute<Stream<T>>(req, "stream", config));
     }
 
+    /**
+     * Refuses, before anything is sent, a request whose key and path do not belong together, and a
+     * request whose key is missing. A compute key goes only to `/compute/` paths and a `/compute/`
+     * path takes only the compute key, so neither key can reach the other's endpoints.
+     */
+    #checkCredential(req: APIRequest): void {
+        const computePath = typeof req.path === "string" && req.path.startsWith(COMPUTE_PATH_PREFIX);
+        if (req.auth === "compute" ? !computePath : computePath) {
+            throw new TypeError("The compute API key is sent only to /compute/ paths, and those paths take only the compute API key.");
+        }
+        if (req.auth === "compute") {
+            if (this.#computeApiKeyProblem !== undefined) throw new TypeError(this.#computeApiKeyProblem);
+            if (this.#computeApiKey === undefined) {
+                throw new MissingAPIKeyError(0, MISSING_COMPUTE_KEY_MESSAGE, { code: "missing_api_key", param: "computeApiKey" });
+            }
+        } else if (req.auth === true && this.apiKey === undefined) {
+            throw new MissingAPIKeyError(0, MISSING_API_KEY_MESSAGE, { code: "missing_api_key", param: "apiKey" });
+        }
+    }
+
     async #execute<R>(req: APIRequest, kind: ResponseKind, config?: StreamConfig): Promise<WithResponse<R>> {
+        this.#checkCredential(req);
         const options = req.options ?? {};
         const userSignal = options.signal ?? undefined;
         if (userSignal?.aborted) throw userSignal.reason;
@@ -640,7 +770,12 @@ export class APIClient {
         if (req.ifNoneMatch !== undefined) setHeader(headers, "If-None-Match", req.ifNoneMatch);
         deleteHeader(headers, "authorization");
         deleteHeader(headers, "content-type");
-        if (req.auth) headers["Authorization"] = `Bearer ${this.apiKey}`;
+        if (req.auth === true) headers["Authorization"] = `Bearer ${this.apiKey}`;
+        if (req.auth === "compute") {
+            // Only the compute key reaches a compute endpoint: a key given in headers is dropped too.
+            deleteHeader(headers, "x-api-key");
+            headers["Authorization"] = `Bearer ${this.#computeApiKey}`;
+        }
         if (jsonBody) headers["Content-Type"] = "application/json";
         return headers;
     }

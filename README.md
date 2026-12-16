@@ -66,6 +66,8 @@ It gives you one consistent interface for:
 - Video generation and editing
 - Native inference for specialized models
 - Model discovery, account profile and balance, and health checks
+- DEVUP Compute: GPU and CPU instances and network volumes, with safe retries
+  of every create (`client.compute`)
 - Webhook signature verification
 - The Vercel AI SDK, through the optional `devupai/ai` integration
 
@@ -98,6 +100,7 @@ Upgrading from 3.x? Read [MIGRATION_V3_TO_V4.md](https://github.com/devupai-plat
   - [Video](#video)
   - [Native Inference](#native-inference)
   - [Models, Balance, and Health](#models-balance-and-health)
+  - [Compute](#compute)
   - [Webhooks](#webhooks)
 - [Vercel AI SDK](#vercel-ai-sdk)
 - [Configuration](#configuration)
@@ -225,6 +228,10 @@ key with [`client.models.list()`](#models-balance-and-health).
 | Account profile      | `client.me.retrieve()`                 | Yes                      |
 | Account picture      | `client.me.avatar()`                   | Yes                      |
 | Service health       | `client.health.check()`                | No                       |
+| Compute catalog      | `client.compute.gpuTypes.list()` and the other catalog lists | Compute API key only |
+| Compute quotes       | `client.compute.quotes.create()`       | Compute API key only     |
+| Compute instances    | `client.compute.instances.*`           | Compute API key only     |
+| Compute volumes      | `client.compute.volumes.*`             | Compute API key only     |
 | Webhook verification | `client.webhooks.verifySignature()`    | None (local computation) |
 | Webhook construction | `client.webhooks.constructEvent()`     | None (local computation) |
 
@@ -1350,6 +1357,223 @@ showProfile().catch(console.error);
 
 ---
 
+## Compute
+
+`client.compute` drives DEVUP Compute from your code: GPU and CPU instances,
+network volumes, the catalog, quotes, account limits, usage and charges. Every
+compute method is server-side only: keep the compute API key on your server.
+The compute endpoints do not answer browser cross-origin requests.
+
+### Compute API keys
+
+Compute calls use a compute API key, created in the DEVUP AI dashboard. Pass it
+as `computeApiKey`, or set the `DEVUP_COMPUTE_KEY` environment variable (read
+once, when the client is created).
+
+```typescript
+import DevupAI from "devupai";
+
+// Compute only: model methods on this client refuse locally with MissingAPIKeyError.
+const compute = new DevupAI({ computeApiKey: process.env.DEVUP_COMPUTE_KEY });
+
+// Both: each key goes only to its own endpoints.
+const client = new DevupAI({
+  apiKey: process.env.DEVUP_API_KEY,
+  computeApiKey: process.env.DEVUP_COMPUTE_KEY,
+});
+```
+
+The two keys never stand in for each other. The compute API key is sent only
+to the compute endpoints, and your model API key is never sent to them. A
+compute call on a client without a compute API key rejects with
+`MissingAPIKeyError` (`param: "computeApiKey"`) before any request is sent.
+
+### Catalog, quotes and limits first
+
+Read the figures at run time: types, sizes, availability and prices come from
+the catalog, and a quote prices a configuration before you create it. No
+figure needs to be written in your code.
+
+```typescript
+import DevupAI from "devupai";
+
+const client = new DevupAI({ computeApiKey: process.env.DEVUP_COMPUTE_KEY });
+
+async function prepare(containerDiskGb: number) {
+  const limits = await client.compute.limits.retrieve();
+  if (!limits.consent.accepted) {
+    throw new Error("Accept the compute data terms in the DEVUP AI dashboard first.");
+  }
+
+  const { data: cpuTypes } = await client.compute.cpuTypes.list();
+  const type = cpuTypes.find((candidate) => candidate.offered && candidate.sizes.length > 0);
+  if (!type) throw new Error("No CPU type is offered now.");
+  const size = type.sizes[0];
+
+  const quote = await client.compute.quotes.create({
+    type: "cpu",
+    cpu_type: type.id,
+    vcpu_count: size.vcpu_count,
+    container_disk_gb: containerDiskGb,
+  });
+  console.log(quote); // every _dzd figure as the API returns it (DZD, up to 6 decimals)
+
+  return { cpuType: type.id, vcpuCount: size.vcpu_count };
+}
+```
+
+`gpuTypes.list()`, `templates.list()` and `regions.list()` work the same way.
+`quotes.create()` creates nothing, so it is retried like a read.
+
+### Create an instance and retry it safely
+
+Every create sends an `Idempotency-Key`. By default the SDK makes a new random
+UUID for each `create()` call and sends the same key on every retry it makes.
+Read it at once from `promise.idempotencyKey` (or later from
+`error.idempotencyKey`). After a timeout, a lost connection or a 409
+`duplicate_request`, send the same create again with that key: the API returns
+the first answer and starts nothing new.
+
+```typescript
+import DevupAI, { APIConnectionError, ConflictError } from "devupai";
+
+const client = new DevupAI({ computeApiKey: process.env.DEVUP_COMPUTE_KEY });
+
+// Your own per-call setting, not a value of the API.
+const CREATE_TIMEOUT_MS = 60_000;
+
+async function createCpuInstance(cpuType: string, vcpuCount: number) {
+  const body = { type: "cpu", cpu_type: cpuType, vcpu_count: vcpuCount } as const;
+  const promise = client.compute.instances.create(body, { timeout: CREATE_TIMEOUT_MS });
+  const idempotencyKey = promise.idempotencyKey; // keep it until the create is confirmed
+
+  try {
+    return await promise;
+  } catch (error) {
+    const retryable =
+      error instanceof APIConnectionError || // includes APITimeoutError
+      (error instanceof ConflictError && error.code === "duplicate_request");
+    if (!retryable) throw error;
+    // Same body, same key. After a 409 duplicate_request, wait (your own back-off) first.
+    return client.compute.instances.create(body, { idempotencyKey, timeout: CREATE_TIMEOUT_MS });
+  }
+}
+```
+
+- To retry across processes, store the key and pass it as `idempotencyKey`. A
+  key is 1 to 128 letters, digits, `_` or `-`; any other value is refused
+  locally (`idempotency_key_required`, `param: "idempotencyKey"`).
+- A create is sent again by the SDK only after a 429 or 503 answer, or when the
+  connection was never opened. It never sends a create again after a 409.
+- The same key with a different body answers 422 `idempotency_key_reused`.
+- `withResponse()` adds `idempotencyKey` and `idempotentReplayed` (`true` when
+  the answer is the stored answer of the first create).
+
+### The credential: returned once, masked in logs
+
+The create answer carries the instance's sign-in credential once. Store the
+secret in your own secret manager; never log it. `console.log` and
+`util.inspect` show it as `'***'`, while `credential.secret` keeps the real
+value. The owner can read it again later (the compute API key needs write
+access to instances).
+
+```typescript
+const instance = await createCpuInstance(cpuType, vcpuCount);
+console.log(instance.credential); // { kind: 'jupyter', login: null, secret: '***' }
+const secret = instance.credential?.secret; // the real value: store it safely
+
+const credential = await client.compute.instances.credentials.retrieve(instance.id);
+```
+
+### Stop, start and delete
+
+```typescript
+await client.compute.instances.stop("cpu_<instance-id>");
+await client.compute.instances.start("cpu_<instance-id>");
+await client.compute.instances.delete("cpu_<instance-id>");
+
+const instance = await client.compute.instances.retrieve("gpu_<instance-id>");
+console.log(instance.status); // pending, running, stopped, ... (a later value is accepted too)
+```
+
+`stop()`, `start()` and `delete()` are sent again by the SDK only after a 429
+or 503 answer, or when the connection was never opened.
+
+### Network volumes
+
+```typescript
+async function createVolume(sizeGb: number) {
+  const { data: regions } = await client.compute.regions.list();
+  const volume = await client.compute.volumes.create(
+    { name: "datasets", size_gb: sizeGb, region: regions[0].id },
+    { timeout: CREATE_TIMEOUT_MS },
+  );
+  return volume; // retry it safely the same way, with promise.idempotencyKey
+}
+
+await client.compute.volumes.delete("vol_<volume-id>");
+```
+
+### Lists
+
+Instances, volumes and charges are paged. Each page has `object`, `data`,
+`has_more`, `first_id` and `last_id`; pass `after: page.last_id` for the next
+page.
+
+```typescript
+import type { ComputeInstance } from "devupai";
+
+async function allInstances(): Promise<ComputeInstance[]> {
+  const all: ComputeInstance[] = [];
+  let after: string | undefined;
+  for (;;) {
+    const page = await client.compute.instances.list({ after });
+    all.push(...page.data);
+    if (!page.has_more || page.last_id === null) return all;
+    after = page.last_id;
+  }
+}
+```
+
+Usage (`client.compute.usage.retrieve()`) and charges
+(`client.compute.instances.charges.list(id)`) give amounts as DZD strings with
+6 decimals, exactly as the API returns them.
+
+### Compute errors
+
+Compute errors use the same classes as the other methods, by HTTP status, and
+keep `code`, `message`, `requestId` and `rateLimit`. Every compute code is in
+`ERROR_CODES`. Common ones:
+
+| Status | `code` | What to do |
+| -----: | ------ | ---------- |
+| 403 | `compute_key_required` | Send a compute API key, not a model API key. |
+| 403 | `compute_scope_insufficient` | Give the compute API key the access it needs in the dashboard. |
+| 403 | `compute_consent_required` | Accept the compute data terms in the dashboard. |
+| 402 | `compute_top_up_required`, `insufficient_balance` | Top up the account balance. |
+| 409 | `duplicate_request` | Wait, then send the same create again with the same key. |
+| 409 | `invalid_instance_state` | The instance's state does not allow this action now. |
+| 422 | `idempotency_key_reused` | Use a new key for a different create. |
+| 503 | `out_of_stock`, `compute_temporarily_unavailable` | Try again later, or choose another type. |
+
+```typescript
+import { DevupAPIError, MissingAPIKeyError } from "devupai";
+
+try {
+  await client.compute.instances.stop("cpu_<instance-id>");
+} catch (error) {
+  if (error instanceof MissingAPIKeyError) {
+    console.error("Set computeApiKey or DEVUP_COMPUTE_KEY.");
+  } else if (error instanceof DevupAPIError) {
+    console.error(error.status, error.code, error.requestId);
+  } else {
+    throw error;
+  }
+}
+```
+
+---
+
 ## Webhooks
 
 Verify incoming webhook deliveries and construct typed event payloads.
@@ -1664,7 +1888,8 @@ const client = new DevupAI({
 
 | Option              | Type                           | Required | Default                      | Description                                                                               |
 | ------------------- | ------------------------------ | -------: | ---------------------------- | ----------------------------------------------------------------------------------------- |
-| `apiKey`            | `string`                       |      Yes | —                            | Your DEVUP AI API key.                                                                    |
+| `apiKey`            | `string`                       |       No | —                            | Your DEVUP AI API key, for the model methods. Without it, model methods refuse locally with `MissingAPIKeyError`. |
+| `computeApiKey`     | `string`                       |       No | `DEVUP_COMPUTE_KEY`          | Your DEVUP AI compute API key, sent only to `client.compute`. See [Compute](#compute).    |
 | `baseURL`           | `string`                       |       No | `https://api.devupai.com/v1` | DEVUP AI API base URL. A trailing `/` is removed.                                         |
 | `headers`           | `Record<string, string>`       |       No | —                            | Custom headers included in every request.                                                 |
 | `maxRetries`        | `number`                       |       No | `2`                          | How many times a transient error is retried. See [Retries](#retries).                     |
@@ -1808,6 +2033,9 @@ with the error. A 500 answer is not retried.
 | -------- | ---------- |
 | Billed requests: chat completions (`create()`, `parse()`, `stream()`, `runTools()`), Responses, embeddings, rerank, `images.generate()`, `images.edit()`, speech, transcriptions, video generations and edits, `inference.run()` | 429 and 503, and a connection that could not be opened |
 | Non-billed uploads with side effects: `audio.uploadReference()` | 429 and 503, and a connection that could not be opened |
+| Compute creates (`compute.instances.create()`, `compute.volumes.create()`), with the same `Idempotency-Key` on every retry | 429 and 503, and a connection that could not be opened |
+| Compute actions: `compute.instances.stop()`, `start()`, `delete()`, `compute.volumes.delete()` | 429 and 503, and a connection that could not be opened |
+| Compute reads and `compute.quotes.create()` | 408, 429, 502, 503, and 504, and connection errors |
 | Other requests: `chat.completions.countTokens()`, models, balance, account profile and picture, health, `images.download()` | 408, 429, 502, 503, and 504, and connection errors |
 
 On billed requests, a 408, 502 or 504 answer, or a connection lost after the
@@ -2131,6 +2359,9 @@ typedCompletion()
   Bun, and browsers.
 - The SDK manages the `Authorization` and `Content-Type` headers.
 - `health.check()` and `images.download()` never send your API key.
+- The compute API key is sent only to the compute endpoints, and the model API
+  key never to them. `util.inspect` and `console.log` show the client with its
+  API key as `'***'` and never show the compute API key.
 - `images.download()` only fetches URLs on the API's own origin, and refuses a
   URL that contains a user name or password.
 - The SDK never logs your API key or writes it anywhere.
