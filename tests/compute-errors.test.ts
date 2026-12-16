@@ -70,7 +70,7 @@ describe("compute error codes", () => {
         expect(ERROR_CODES).toContain(knownCode);
     });
 
-    it("the two stable fallback codes the spec does not document stay out of the table", () => {
+    it("the two generic codes the spec does not document stay out of the table", () => {
         expect(ERROR_CODES).not.toContain("forbidden");
         expect(ERROR_CODES).not.toContain("conflict");
     });
