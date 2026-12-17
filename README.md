@@ -1425,13 +1425,20 @@ async function prepare(containerDiskGb: number) {
 `gpuTypes.list()`, `templates.list()` and `regions.list()` work the same way.
 `quotes.create()` creates nothing, so it is retried like a read.
 
+`limits.retrieve()` also gives `idempotency_window_hours`, how long the
+`Idempotency-Key` of a create is kept after its first use, in hours, and, for
+the compute API key that sends the call, `spending_cap_dzd` and
+`spending_cap_used_dzd` (DZD, up to 6 decimals; both `null` when the key has no
+spending cap).
+
 ### Create an instance and retry it safely
 
 Every create sends an `Idempotency-Key`. By default the SDK makes a new random
 UUID for each `create()` call and sends the same key on every retry it makes.
 Read it at once from `promise.idempotencyKey` (or later from
 `error.idempotencyKey`). After a timeout, a lost connection or a 409
-`duplicate_request`, send the same create again with that key: the API returns
+`duplicate_request`, send the same create again with that key: while the key is
+kept (see `idempotency_window_hours` in `/v1/compute/limits`), the API returns
 the first answer and starts nothing new.
 
 ```typescript
@@ -1468,6 +1475,31 @@ async function createCpuInstance(cpuType: string, vcpuCount: number) {
 - The same key with a different body answers 422 `idempotency_key_reused`.
 - `withResponse()` adds `idempotencyKey` and `idempotentReplayed` (`true` when
   the answer is the stored answer of the first create).
+
+### Delete an instance by itself after a set time
+
+Pass `auto_terminate_after_minutes` to `instances.create()` and the instance is
+deleted by itself that many minutes after its first start. Every instance
+answer gives the time as `auto_terminate_at`, in Unix seconds, or `null` when
+no time was set. Before the first start it shows a time counted from the
+create, and the instance is not deleted by this rule until it has started. A
+stop and a start do not move it. It is deleted at this time or
+shortly after. Charges end when it is deleted, as for `delete()`. The allowed
+range is set by DEVUP AI: a value outside it answers 400 `validation_error`,
+and the message names the range.
+
+```typescript
+// Your own setting, not a value of the API: a number of minutes in the allowed range.
+import { AUTO_TERMINATE_AFTER_MINUTES } from "./your-settings";
+
+const instance = await client.compute.instances.create({
+  type: "cpu",
+  cpu_type: cpuType,
+  vcpu_count: vcpuCount,
+  auto_terminate_after_minutes: AUTO_TERMINATE_AFTER_MINUTES,
+});
+console.log(instance.auto_terminate_at); // Unix seconds, or null when no time was set
+```
 
 ### The credential: returned once, masked in logs
 
@@ -1535,6 +1567,14 @@ async function allInstances(): Promise<ComputeInstance[]> {
 }
 ```
 
+`instances.list({ name })` returns only the instances whose `name` is exactly
+that value. Give each create its own `name` to find its instance in the list
+after an answer that did not reach you.
+
+```typescript
+const { data: matches } = await client.compute.instances.list({ name: "data-prep" });
+```
+
 Usage (`client.compute.usage.retrieve()`) and charges
 (`client.compute.instances.charges.list(id)`) give amounts as DZD strings with
 6 decimals, exactly as the API returns them.
@@ -1551,10 +1591,19 @@ keep `code`, `message`, `requestId` and `rateLimit`. Every compute code is in
 | 403 | `compute_scope_insufficient` | Give the compute API key the access it needs in the dashboard. |
 | 403 | `compute_consent_required` | Accept the compute data terms in the dashboard. |
 | 402 | `compute_top_up_required`, `insufficient_balance` | Top up the account balance. |
+| 402 | `budget_exhausted` | The compute API key has reached its spending cap: raise or remove the cap in your DEVUP AI account, or use another compute API key. |
 | 409 | `duplicate_request` | Wait, then send the same create again with the same key. |
 | 409 | `invalid_instance_state` | The instance's state does not allow this action now. |
 | 422 | `idempotency_key_reused` | Use a new key for a different create. |
 | 503 | `out_of_stock`, `compute_temporarily_unavailable` | Try again later, or choose another type. |
+
+A compute API key can have a spending cap. When the charges of the instances
+and volumes the key created reach it, `instances.create()`,
+`instances.start()` and `volumes.create()` with that key answer 402
+`budget_exhausted` (`PaymentRequiredError`), and the running instances created
+with the key are stopped shortly after. Stopped instances and volumes are
+still charged, so the charges can go a little past the cap.
+`limits.retrieve()` shows the cap and how much of it is used.
 
 ```typescript
 import { DevupAPIError, MissingAPIKeyError } from "devupai";
@@ -2129,7 +2178,7 @@ the HTTP status, so you can catch a specific case or the base class.
 | ----------------------- | ----------- | ------------------------------------------------------------------ |
 | `BadRequestError`       | 400         | The request is not valid as sent; `code` names the reason.         |
 | `AuthenticationError`   | 401         | Missing or invalid API key.                                        |
-| `PaymentRequiredError`  | 402         | The balance does not cover the request (`insufficient_balance`), or a scoped credential reached its budget (`budget_exhausted`). |
+| `PaymentRequiredError`  | 402         | The balance does not cover the request (`insufficient_balance`), or a scoped credential reached its budget, or a compute API key reached its spending cap (`budget_exhausted`). |
 | `PermissionDeniedError` | 403         | The key cannot use this resource. From `images.download()`: the link has expired; generate the file again. |
 | `NotFoundError`         | 404         | For example, an unknown model.                                     |
 | `ConflictError`         | 409         | The outcome of this request is not confirmed yet (`request_outcome_pending`). Do not send it again: contact support with `requestId`. |

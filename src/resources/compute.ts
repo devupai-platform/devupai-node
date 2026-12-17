@@ -46,8 +46,9 @@ export interface ComputeCreateRequestOptions extends RequestOptions {
      * The `Idempotency-Key` of this create: 1 to 128 letters, digits, `_` or `-`. Left out, the
      * SDK makes a new random UUID for each create call. Pass the key of an earlier create
      * (`promise.idempotencyKey` or `error.idempotencyKey`) to send that same create again
-     * safely: the API returns the first answer and starts nothing new. A value that does not
-     * match the pattern is refused before any request is sent.
+     * safely while the key is kept (`idempotency_window_hours` in `compute.limits.retrieve()`):
+     * the API returns the first answer and starts nothing new. A value that does not match the
+     * pattern is refused before any request is sent.
      */
     idempotencyKey?: string;
 }
@@ -477,9 +478,16 @@ export class ComputeInstances extends APIResource {
      * Creates a GPU or a CPU instance. The SDK sends an `Idempotency-Key` with every create: a new
      * random UUID per call unless you pass `idempotencyKey`, and the same key on every retry it
      * makes. Keep `promise.idempotencyKey` (or `error.idempotencyKey`): after a timeout or a 409
-     * `duplicate_request`, send the same create again with that key, and the API returns the
-     * first answer without starting a second instance. The SDK sends a create again only after a
-     * 429 or 503 answer, or when the connection was never opened; never after a 409.
+     * `duplicate_request`, send the same create again with that key, and, while the key is kept
+     * (`idempotency_window_hours` in `compute.limits.retrieve()`), the API returns the first
+     * answer without starting a second instance. The SDK sends a create again only after a 429
+     * or 503 answer, or when the connection was never opened; never after a 409.
+     *
+     * With `auto_terminate_after_minutes`, the instance is deleted by itself that many minutes
+     * after its first start; the answer gives the time as `auto_terminate_at`. It is deleted at
+     * this time or shortly after. Charges end when it is deleted. A compute API key
+     * that has reached its spending cap is refused with a 402 `budget_exhausted`
+     * (`PaymentRequiredError`).
      *
      * The answer carries the sign-in credential once. `console.log` and `util.inspect` show its
      * `secret` as `'***'`; the field itself keeps the real value.

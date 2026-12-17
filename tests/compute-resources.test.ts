@@ -5,9 +5,11 @@ import { BASE } from "./helpers/mock-fetch";
 import {
     COMPUTE_CALLS,
     COMPUTE_KEY,
+    CPU_AUTO_TERMINATE_BODY,
     CPU_INSTANCE_BODY,
     CPU_INSTANCE_ID,
     CHARGE_ID,
+    GPU_AUTO_TERMINATE_BODY,
     GPU_INSTANCE_BODY,
     GPU_TYPE_ID,
     QUOTE_BODY,
@@ -67,6 +69,20 @@ describe("compute requests", () => {
         expect(mock.last().json).toStrictEqual(GPU_INSTANCE_BODY);
         await client.compute.volumes.create(VOLUME_BODY);
         expect(mock.last().json).toStrictEqual(VOLUME_BODY);
+    });
+
+    it("an instance create body with auto_terminate_after_minutes is sent exactly as given", async () => {
+        const { client, mock } = computeSetup(() => computeJson({}));
+        await client.compute.instances.create(CPU_AUTO_TERMINATE_BODY);
+        expect(mock.last().json).toStrictEqual(CPU_AUTO_TERMINATE_BODY);
+        await client.compute.instances.create(GPU_AUTO_TERMINATE_BODY);
+        expect(mock.last().json).toStrictEqual(GPU_AUTO_TERMINATE_BODY);
+    });
+
+    it("instances.list sends the name filter as a query value", async () => {
+        const { client, mock } = computeSetup(() => computeJson({}));
+        await client.compute.instances.list({ name: "fixture-instance", after: CPU_INSTANCE_ID });
+        expect(queryOf(mock.last().url)).toEqual({ name: "fixture-instance", after: CPU_INSTANCE_ID });
     });
 
     it("query parameters are sent as given; numbers as text; undefined values are left out", async () => {

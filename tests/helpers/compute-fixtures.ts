@@ -130,6 +130,16 @@ export const LIMITS: ComputeLimits = {
     access_restricted: false,
     balance_dzd: 12.345678,
     ssh_key_set: false,
+    idempotency_window_hours: 1,
+    spending_cap_dzd: null,
+    spending_cap_used_dzd: null,
+};
+
+/** The limits seen with a compute API key that has a spending cap (fixture amounts). */
+export const CAPPED_LIMITS: ComputeLimits = {
+    ...LIMITS,
+    spending_cap_dzd: 2.345678,
+    spending_cap_used_dzd: 1.234567,
 };
 
 const SUMS = {
@@ -182,6 +192,14 @@ export const INSTANCE: ComputeInstance = {
     created_at: 1,
     started_at: null,
     ended_at: null,
+    auto_terminate_at: null,
+};
+
+/** An instance created with `auto_terminate_after_minutes` (fixture times, in Unix seconds). */
+export const AUTO_TERMINATE_INSTANCE: ComputeInstance = {
+    ...INSTANCE,
+    started_at: 1,
+    auto_terminate_at: 2,
 };
 
 export const INSTANCE_LIST: ComputeInstanceList = listOf(INSTANCE);
@@ -262,8 +280,10 @@ export const FIXTURES_BY_SCHEMA: ReadonlyArray<readonly [string, unknown]> = [
     ["ComputeTemplateList", TEMPLATE_LIST],
     ["ComputeQuote", QUOTE],
     ["ComputeLimits", LIMITS],
+    ["ComputeLimits", CAPPED_LIMITS],
     ["ComputeUsageTotals", USAGE],
     ["ComputeInstance", INSTANCE],
+    ["ComputeInstance", AUTO_TERMINATE_INSTANCE],
     ["ComputeInstanceList", INSTANCE_LIST],
     ["ComputeCreatedInstance", CREATED_INSTANCE],
     ["ComputeInstanceCredential", CREDENTIAL],
@@ -279,6 +299,12 @@ export const CPU_INSTANCE_BODY = { type: "cpu", cpu_type: CPU_TYPE_ID, vcpu_coun
 export const GPU_INSTANCE_BODY = { type: "gpu", gpu_type: GPU_TYPE_ID, template: TEMPLATE_ID } as const;
 export const VOLUME_BODY = { name: "fixture-volume", size_gb: 1, region: REGION_ID } as const;
 export const QUOTE_BODY = { type: "cpu", cpu_type: CPU_TYPE_ID, vcpu_count: 1, container_disk_gb: 1 } as const;
+
+/** A fixture value for `auto_terminate_after_minutes` (the allowed range is set by DEVUP AI, not by the SDK). */
+export const FIXTURE_AUTO_TERMINATE_AFTER_MINUTES = 1;
+/** The two instance create bodies with `auto_terminate_after_minutes`. */
+export const CPU_AUTO_TERMINATE_BODY = { ...CPU_INSTANCE_BODY, auto_terminate_after_minutes: FIXTURE_AUTO_TERMINATE_AFTER_MINUTES } as const;
+export const GPU_AUTO_TERMINATE_BODY = { ...GPU_INSTANCE_BODY, auto_terminate_after_minutes: FIXTURE_AUTO_TERMINATE_AFTER_MINUTES } as const;
 
 /** A JSON answer with the compute answer headers (request id and `Cache-Control: no-store`). */
 export function computeJson(body: unknown, init: { status?: number; headers?: Record<string, string> } = {}): Response {

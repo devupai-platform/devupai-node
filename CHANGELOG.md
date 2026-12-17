@@ -3,6 +3,41 @@
 All notable changes to the `devupai` package are listed here. Earlier 3.x
 entries are in [docs/v3/CHANGELOG_V3.md](https://github.com/devupai-platform/devupai-node/blob/main/docs/v3/CHANGELOG_V3.md).
 
+## [4.6.0]
+
+No breaking changes. Adds the automatic delete time of compute instances, the
+spending cap of the compute API key, the idempotency window and a `name` filter
+to `client.compute`. Upgrade with `npm install devupai@latest`.
+
+### Added
+
+- `auto_terminate_after_minutes` on `client.compute.instances.create()`: the
+  instance is deleted by itself that many minutes after its first start. The
+  allowed range is set by DEVUP AI; a value outside it answers 400
+  `validation_error`.
+- `auto_terminate_at` on every compute instance: Unix seconds, or `null` when
+  no time was set. It is deleted at this time or shortly after. Charges end
+  when it is deleted.
+- `idempotency_window_hours`, `spending_cap_dzd` and `spending_cap_used_dzd` on
+  `client.compute.limits.retrieve()`. A create sent again with the same
+  `Idempotency-Key` returns the first answer while the key is kept. Both cap
+  fields are `null` when the compute API key has no spending cap.
+- A `name` filter on `client.compute.instances.list()`: only the instances
+  whose `name` is exactly that value.
+- 402 `budget_exhausted` (`PaymentRequiredError`) on `instances.create()`,
+  `instances.start()` and `volumes.create()` when the compute API key has
+  reached its spending cap; the code was already in `ERROR_CODES`. The running
+  instances created with the key are stopped shortly after the cap is reached.
+  Stopped instances and volumes are still charged, so the charges can go a
+  little past the cap.
+
+### Docs
+
+- README: the new create option, `auto_terminate_at`, the limits fields, the
+  `name` filter, the `budget_exhausted` row in the compute errors table, and
+  how long an `Idempotency-Key` is kept. The bundled types follow API
+  reference 1.11.0.
+
 ## [4.5.0]
 
 No breaking changes. The SDK now drives DEVUP Compute from your code: GPU and

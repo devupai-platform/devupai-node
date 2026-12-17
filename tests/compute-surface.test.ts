@@ -67,3 +67,28 @@ describe("4.5.0 public surface", () => {
         expectTypeOf<{ apiKey: string }>().toMatchTypeOf<ClientOptions>();
     });
 });
+
+// 4.6.0 is additive too: no export and no method is removed; the new compute fields are optional in what the caller
+// sends and present in what the API returns.
+describe("4.6.0 public surface", () => {
+    it("the 4.5.0 compute exports and the client.compute tree are unchanged", () => {
+        expect(typeof sdk.MissingAPIKeyError).toBe("function");
+        expect(typeof sdk.ComputeCreatePromise).toBe("function");
+        const client = new DevupAI({ computeApiKey: "fixture-compute-key" });
+        for (const [resource, methods] of Object.entries(TREE)) {
+            const target = (client.compute as unknown as Record<string, Record<string, unknown>>)[resource];
+            for (const method of methods) expect(typeof target![method], `${resource}.${method}`).toBe("function");
+        }
+    });
+
+    it("types: the new fields are optional to send and typed on the answers", () => {
+        expectTypeOf<{ type: "cpu"; cpu_type: string; vcpu_count: number }>().toMatchTypeOf<sdk.ComputeInstanceCreateParams>();
+        expectTypeOf<{ type: "cpu"; cpu_type: string; vcpu_count: number; auto_terminate_after_minutes: number }>().toMatchTypeOf<sdk.ComputeInstanceCreateParams>();
+        expectTypeOf<sdk.ComputeInstance>().toHaveProperty("auto_terminate_at");
+        expectTypeOf<sdk.ComputeLimits>().toHaveProperty("idempotency_window_hours");
+        expectTypeOf<sdk.ComputeLimits>().toHaveProperty("spending_cap_dzd");
+        expectTypeOf<sdk.ComputeLimits>().toHaveProperty("spending_cap_used_dzd");
+        expectTypeOf<Record<string, never>>().toMatchTypeOf<sdk.ComputeInstanceListParams>();
+        expectTypeOf<{ name: string }>().toMatchTypeOf<sdk.ComputeInstanceListParams>();
+    });
+});

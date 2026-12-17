@@ -208,7 +208,8 @@ export class MissingAPIKeyError extends AuthenticationError {
 /**
  * HTTP 402: the account balance (`code` `insufficient_balance`), or the budget of a scoped
  * credential (`budget_exhausted`), does not cover the request. On compute requests,
- * `compute_top_up_required` means the first top-up of the account is not done yet.
+ * `compute_top_up_required` means the first top-up of the account is not done yet, and
+ * `budget_exhausted` also means the compute API key has reached its spending cap.
  */
 export class PaymentRequiredError extends DevupAPIError {
     constructor(...args: ConstructorParameters<typeof DevupAPIError>) {
