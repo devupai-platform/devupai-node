@@ -577,7 +577,7 @@ export interface paths {
          *
          *     The account needs the compute data terms accepted for the country where the instance is placed, a first top-up, and a balance that covers one hour of the configuration (`first_hour_hold_dzd` of `POST /v1/compute/quotes`). Check `GET /v1/compute/limits` first. The SSH public key saved in your account settings is used for SSH. The compute price is fixed when the instance is created; the disk prices follow the current rates. The body is strict: a field that is not listed for the instance type answers 400 `validation_error`.
          *
-         *     With `auto_terminate_after_minutes`, the instance gets a delete time, `auto_terminate_at`. It is deleted at this time or shortly after. Charges end when it is deleted. A compute API key that has reached its spending cap cannot create an instance (402 `budget_exhausted`).
+         *     With `auto_terminate_after_minutes`, the instance gets a delete time, `auto_terminate_at`. It is deleted at this time or shortly after. Charges end when it is deleted. A compute API key that has reached its spending cap cannot create an instance (402 `budget_exhausted`). The same answer is given when the part of the cap that is left does not cover the minimum running time of the new instance, counted together with the other instances and volumes created with the key.
          */
         post: operations["createComputeInstance"];
         delete?: never;
@@ -650,7 +650,7 @@ export interface paths {
         put?: never;
         /**
          * Start an instance
-         * @description Starts one of your `stopped` instances. The answer is the instance, usually `pending`; poll `GET /v1/compute/instances/{id}` until it is `running`. The same account checks as a create apply (compute data terms, first top-up, one hour of the configuration in the balance, the live instance limit). A compute API key that has reached its spending cap cannot start an instance (402 `budget_exhausted`). Starting an instance that is `pending` or `running` answers 200 with the instance unchanged, so a retry is safe. The request body is not read.
+         * @description Starts one of your `stopped` instances. The answer is the instance, usually `pending`; poll `GET /v1/compute/instances/{id}` until it is `running`. The same account checks as a create apply (compute data terms, first top-up, one hour of the configuration in the balance, the live instance limit). A compute API key that has reached its spending cap cannot start an instance (402 `budget_exhausted`). The same answer is given when the part of the cap that is left does not cover the minimum running time of the instance, counted together with the other instances and volumes created with the key. When the instance was created with another compute API key that has a spending cap, the cap of the key that created the instance is checked the same way. Starting an instance that is `pending` or `running` answers 200 with the instance unchanged, so a retry is safe. The request body is not read.
          */
         post: operations["startComputeInstance"];
         delete?: never;
@@ -6005,7 +6005,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["ComputeUnauthorized"];
-            /** @description The account cannot start compute now: the first top-up is not done (`compute_top_up_required`), or the balance does not cover one hour of this configuration (`insufficient_balance`). Add funds, then send the request again. `budget_exhausted`: the compute API key has reached its spending cap; nothing is created. Raise or remove the cap, or use another compute API key. */
+            /** @description The account cannot start compute now: the first top-up is not done (`compute_top_up_required`), or the balance does not cover one hour of this configuration (`insufficient_balance`). Add funds, then send the request again. `budget_exhausted`: the compute API key has reached its spending cap, or the part of the cap that is left does not cover the minimum running time of this instance, counted together with the other instances and volumes created with the key; nothing is created. Raise or remove the cap, or use another compute API key. */
             402: {
                 headers: {
                     "x-request-id": components["headers"]["ComputeRequestId"];
@@ -6231,7 +6231,7 @@ export interface operations {
             };
             400: components["responses"]["ComputeInvalidInstanceId"];
             401: components["responses"]["ComputeUnauthorized"];
-            /** @description The first top-up is not done (`compute_top_up_required`), or the balance does not cover one hour of this configuration (`insufficient_balance`). Add funds, then send the request again. `budget_exhausted`: the compute API key has reached its spending cap; the instance is not started. Raise or remove the cap, or use another compute API key. */
+            /** @description The first top-up is not done (`compute_top_up_required`), or the balance does not cover one hour of this configuration (`insufficient_balance`). Add funds, then send the request again. `budget_exhausted`: the compute API key has reached its spending cap, or the part of the cap that is left does not cover the minimum running time of the instance (the cap of the key that created the instance is checked too); the instance is not started. Raise or remove the cap, or use another compute API key. */
             402: {
                 headers: {
                     "x-request-id": components["headers"]["ComputeRequestId"];
